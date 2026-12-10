@@ -13,6 +13,7 @@ dependencies = [
     "alembic>=1.14",
     "redis>=5.2",
     "pyjwt>=2.10",
+    "tokenizers>=0.21,<0.23",
 ]
 
 [dependency-groups]
@@ -56,6 +57,11 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["migrations.*", "asyncpg.*"]
 ignore_errors = true
+ignore_missing_imports = true
+
+# tokenizers 0.22.2 has no py.typed marker; keep strict checking of our adapter.
+[[tool.mypy.overrides]]
+module = ["tokenizers"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
