@@ -1,0 +1,309 @@
+"""M5.2: Markdown из файлов, допуск из manifest, независимая транзакция на источник."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy import text as sql_text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.knowledge import KBDocument
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class IngestionError(ValueError):
+    """Код ошибки одного источника без его приватного содержимого."""
+
+
+def _label(path: Path) -> str:
+    resolved = path.resolve()
+    return (
+        str(resolved.relative_to(PROJECT_ROOT))
+        if resolved.is_relative_to(PROJECT_ROOT)
+        else str(resolved)
+    )
+
+
+def _string(metadata: dict[str, Any], name: str) -> str | None:
+    value = metadata.get(name)
+    if value is None:
+        return None
+    if not isinstance(value, str) or "\x00" in value:
+        raise IngestionError(f"invalid_{name}")
+    try:
+        value.encode("utf-8")
+    except UnicodeError as exc:
+        raise IngestionError(f"invalid_{name}") from exc
+    return value.strip() or None
+
+
+def _date(metadata: dict[str, Any], name: str) -> datetime | None:
+    value = _string(metadata, name)
+    if value is None:
+        return None
+    try:
+        result = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise IngestionError(f"invalid_{name}") from exc
+    if result.tzinfo is None:
+        raise IngestionError(f"invalid_{name}")
+    return result
+
+
+def extract_markdown(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    """ATX-заголовки учебного пакета; heading внутри fenced code остаётся текстом.
+
+    Разделы сохраняются в порядке файла, в том числе повторяющиеся заголовки.
+    Это структура документа, не ограниченные по размеру чанки M5.3.
+    """
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeError as exc:
+        raise IngestionError("invalid_utf8") from exc
+    if "\x00" in decoded:
+        raise IngestionError("nul_in_text")
+    if not decoded.strip():
+        raise IngestionError("empty_text")
+    sections: list[dict[str, object]] = []
+    heading: str | None = None
+    level = 0
+    body: list[str] = []
+    fence: str | None = None
+
+    def finish() -> None:
+        content = "\n".join(body).strip()
+        if heading is not None or content:
+            sections.append({"heading": heading, "level": level, "text": content})
+
+    for line in decoded.splitlines():
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if fence is not None:
+            body.append(line)
+            if re.fullmatch(
+                r" {0,3}" + re.escape(fence[0]) + r"{" + str(len(fence)) + r",}\s*", line
+            ):
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+            body.append(line)
+            continue
+        match = re.match(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$", line)
+        if match:
+            finish()
+            heading = re.sub(r"[ \t]+#+[ \t]*$", "", match[2] or "").strip()
+            level = len(match[1])
+            body = []
+        else:
+            body.append(line)
+    finish()
+    if not sections:
+        raise IngestionError("empty_text")
+    text = "\n\n".join(
+        "\n".join(str(value) for value in (s["heading"], s["text"]) if value) for s in sections
+    )
+    if not text.strip():
+        raise IngestionError("empty_text")
+    return text, sections
+
+
+def read_manifest(path: Path) -> list[dict[str, Any]]:
+    try:
+        entries = json.loads(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise IngestionError("unreadable_manifest") from exc
+    if not isinstance(entries, list) or not all(isinstance(item, dict) for item in entries):
+        raise IngestionError("invalid_manifest")
+    return entries
+
+
+@dataclass
+class DocumentInput:
+    values: dict[str, Any]
+    admitted: bool
+    trusted: bool
+
+
+def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]]) -> DocumentInput:
+    root = manifest.resolve().parent
+    path = (root / filename).resolve()
+    if Path(filename).is_absolute() or not path.is_relative_to(root):
+        raise IngestionError("path_outside_manifest_directory")
+    if path.suffix.lower() != ".md":
+        raise IngestionError("unsupported_format")
+    relative = path.relative_to(root).as_posix()
+    matches = [item for item in entries if item.get("file") == relative]
+    if len(matches) > 1:
+        raise IngestionError("ambiguous_manifest_entry")
+    metadata = matches[0] if matches else {}
+    source_id = _string(metadata, "source_id") or f"{_label(manifest)}#{relative}"
+    expected = _string(metadata, "content_hash") or _string(metadata, "sha256")
+    scope = _string(metadata, "scope")
+    if scope is not None and re.fullmatch(r"all|client:[1-9][0-9]*", scope) is None:
+        raise IngestionError("invalid_scope")
+    manifest_status = _string(metadata, "status")
+    status = manifest_status or "quarantine"
+    reasons: list[str] = []
+    if not matches:
+        reasons.append("missing_metadata")
+    if expected is None:
+        reasons.append("missing_hash")
+    if scope is None:
+        reasons.append("missing_scope")
+    if manifest_status != "published":
+        reasons.append("not_published")
+    if reasons:
+        status = "quarantine"
+    start, end = _date(metadata, "valid_from"), _date(metadata, "valid_to")
+    if start is not None and end is not None and end <= start:
+        raise IngestionError("invalid_validity_period")
+    return DocumentInput(
+        {
+            "source_id": source_id,
+            "version": _string(metadata, "version"),
+            "content_hash": expected,
+            "filename": _label(path),
+            "section": None,
+            "access_scope": scope,
+            "status": status,
+            "valid_from": start,
+            "valid_to": end,
+            "applies_to": _string(metadata, "applies_to"),
+            "manifest_source": _label(manifest),
+            "manifest_status": manifest_status,
+            "ingestion_reason": ";".join(reasons) or None,
+        },
+        admitted=status == "published",
+        trusted=bool(matches),
+    )
+
+
+def prepare_text(document: DocumentInput) -> None:
+    values = document.values
+    path = PROJECT_ROOT / values["filename"]
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError as exc:
+        raise IngestionError("file_not_found") from exc
+    except OSError as exc:
+        raise IngestionError("file_unreadable") from exc
+    digest = hashlib.sha256(raw).hexdigest()
+    if values["content_hash"] is not None and values["content_hash"] != digest:
+        raise IngestionError("content_hash_mismatch")
+    content, sections = extract_markdown(raw)
+    values.update(content_hash=digest, text=content, sections=sections)
+
+
+async def existing_document(session: AsyncSession, values: dict[str, Any]) -> KBDocument | None:
+    query = select(KBDocument).where(KBDocument.source_id == values["source_id"])
+    if values["version"] is None:
+        # Serialize importer writes even when no row exists. A nonunique index preserves
+        # legacy duplicates; these require explicit resolution, never an arbitrary winner.
+        identity = json.dumps([values["source_id"], values["filename"]])
+        await session.execute(
+            sql_text("SELECT pg_advisory_xact_lock(hashtextextended(:identity, 0))"),
+            {"identity": identity},
+        )
+        query = query.where(KBDocument.version.is_(None), KBDocument.filename == values["filename"])
+    else:
+        query = query.where(KBDocument.version == values["version"])
+    matches = (await session.scalars(query.with_for_update())).all()
+    if len(matches) > 1:
+        raise IngestionError("ambiguous_document_identity")
+    return matches[0] if matches else None
+
+
+async def restrict_after_file_error(session: AsyncSession, document: DocumentInput) -> bool:
+    """Only trusted, validated metadata may reduce existing access without verified text."""
+    if not document.trusted:
+        return False
+    values = document.values
+    async with session.begin():
+        current = await existing_document(session, values)
+        if current is None:
+            return False
+        scope = values["access_scope"]
+        # Never publish, broaden NULL, or switch between clients after a file failure.
+        if values["status"] != "published" or scope is None:
+            current.status = "quarantine"
+            current.access_scope = None
+        elif current.status == "published" and current.access_scope == "all" and scope != "all":
+            current.access_scope = scope
+        else:
+            return False
+        current.manifest_source = values["manifest_source"]
+        current.manifest_status = values["manifest_status"]
+        current.ingestion_reason = values["ingestion_reason"]
+    return True
+
+
+async def save_document(session: AsyncSession, values: dict[str, Any]) -> int:
+    async with session.begin():
+        if values["version"] is None:
+            current = await existing_document(session, values)
+            if current is None:
+                current = KBDocument(**values)
+                session.add(current)
+            else:
+                for key, value in values.items():
+                    setattr(current, key, value)
+            await session.flush()
+            return current.id
+        statement = insert(KBDocument).values(**values)
+        statement = statement.on_conflict_do_update(
+            constraint="uq_kb_documents_source_version",
+            set_={key: statement.excluded[key] for key in values if key != "source_id"},
+        )
+        return (await session.execute(statement.returning(KBDocument.id))).scalar_one()
+
+
+async def ingest_markdown(
+    session: AsyncSession, manifest: Path, filenames: list[str]
+) -> dict[str, Any]:
+    entries = await asyncio.to_thread(read_manifest, manifest)
+    reports: list[dict[str, Any]] = []
+    for filename in filenames:
+        report: dict[str, Any] = {"manifest": _label(manifest), "file": filename}
+        try:
+            document = await asyncio.to_thread(prepare_metadata, manifest, filename, entries)
+            try:
+                await asyncio.to_thread(prepare_text, document)
+            except IngestionError:
+                report["access_restricted"] = await restrict_after_file_error(session, document)
+                raise
+            values = document.values
+            doc_id = await save_document(session, values)
+            report.update(
+                outcome="loaded",
+                document_id=doc_id,
+                source_id=values["source_id"],
+                version=values["version"],
+                status=values["status"],
+                admitted=document.admitted,
+                reason=values["ingestion_reason"],
+                sections=len(values["sections"]),
+                content_hash=values["content_hash"],
+            )
+        except IngestionError as exc:
+            report.update(outcome="error", admitted=False, reason=str(exc))
+        except SQLAlchemyError:
+            report.update(outcome="error", admitted=False, reason="database_error")
+        reports.append(report)
+    failed = sum(row["outcome"] == "error" for row in reports)
+    return {
+        "loaded": len(reports) - failed,
+        "failed": failed,
+        "incomplete": failed > 0,
+        "reports": reports,
+    }
