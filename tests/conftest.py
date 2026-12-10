@@ -48,6 +48,11 @@ def _alembic_config() -> Config:
 
 @pytest.fixture(scope="session")
 def _schema() -> Iterator[None]:
+    # Фикстуры удаляют данные и схему: рабочая intake здесь недопустима.
+    from sqlalchemy.engine import make_url
+
+    if make_url(get_settings().database_url).database != "intake_test":
+        raise RuntimeError("Destructive fixtures require the dedicated intake_test database")
     command.upgrade(_alembic_config(), "head")
     yield
     command.downgrade(_alembic_config(), "base")
@@ -58,7 +63,11 @@ async def _clean_db(_schema: None) -> AsyncIterator[None]:
     yield
     engine = create_async_engine(get_settings().database_url)
     async with engine.begin() as conn:
-        await conn.execute(sa.text("TRUNCATE TABLE requests"))
+        await conn.execute(
+            sa.text(
+                "TRUNCATE TABLE requests, clients, price, service_zones, kb_chunks, kb_documents"
+            )
+        )
         await conn.execute(sa.text("ALTER SEQUENCE request_seq RESTART WITH 1"))
     await engine.dispose()
     await dispose_engine()
