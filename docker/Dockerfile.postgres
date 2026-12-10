@@ -1,0 +1,9 @@
+# Keep the existing PostgreSQL major version, Alpine libc and pgdata volume.
+FROM postgres:16-alpine
+ARG PGVECTOR_VERSION=v0.8.1
+RUN apk add --no-cache --virtual .vector-build build-base git \
+    && git clone --depth 1 --branch "$PGVECTOR_VERSION" https://github.com/pgvector/pgvector.git /tmp/pgvector \
+    && make -C /tmp/pgvector OPTFLAGS="" with_llvm=no \
+    && make -C /tmp/pgvector with_llvm=no install \
+    && rm -rf /tmp/pgvector \
+    && apk del .vector-build

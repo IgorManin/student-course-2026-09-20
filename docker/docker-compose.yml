@@ -5,7 +5,9 @@ name: intake-agent
 
 services:
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.postgres
     environment:
       POSTGRES_USER: intake
       POSTGRES_PASSWORD: intake
