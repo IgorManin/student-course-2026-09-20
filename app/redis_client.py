@@ -10,10 +10,10 @@ import redis.asyncio as redis_async
 
 from app.core.config import get_settings
 
-_client: redis_async.Redis[str] | None = None
+_client: redis_async.Redis | None = None
 
 
-def get_redis() -> redis_async.Redis[str]:
+def get_redis() -> redis_async.Redis:
     global _client
     if _client is None:
         _client = redis_async.from_url(

@@ -56,7 +56,7 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     try:
         # значения приходят из окружения/.env, не из аргументов вызова
-        return Settings()  # type: ignore[call-arg]
+        return Settings()
     except ValidationError as exc:
         missing = ", ".join(
             ".".join(str(p) for p in err["loc"]) for err in exc.errors() if err["type"] == "missing"
