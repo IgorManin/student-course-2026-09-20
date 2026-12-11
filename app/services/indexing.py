@@ -84,6 +84,8 @@ async def reindex_document(
             or IndexMetadata.from_document(doc) != metadata
         ):
             raise IndexingError("stale_or_missing_document")
+        if any(s.get("quality_review_required") for s in doc.sections or []):
+            raise IndexingError("ocr_quality_review_required")
         if doc.text is None:
             raise IndexingError("document_not_ingested")
         snapshot = _state(doc)

@@ -2,7 +2,7 @@ FROM ghcr.io/astral-sh/uv:0.9.17 AS uv
 FROM python:3.12-slim-bookworm
 
 COPY --from=uv /uv /uvx /usr/local/bin/
-RUN apt-get update && apt-get install -y --no-install-recommends make \
+RUN apt-get update && apt-get install -y --no-install-recommends make poppler-utils tesseract-ocr tesseract-ocr-rus \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

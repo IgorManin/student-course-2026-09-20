@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/текстовый PDF можно явно загрузить в quarantine; OCR и остальные форматы — следующие шаги |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/PDF и явный PDF OCR можно загрузить в quarantine; PNG и JSON — следующие шаги |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -445,7 +445,7 @@ quarantine, admitted=false, NULL scope/версия/даты, прежний ID,
 CR/LF извлечения, внутренние переводы строк и формулировки сохраняются.
 Текст документа собирается из sections по общему контракту M5.3.
 
-**До появления OCR даже одна страница без извлекаемого текста отклоняет весь PDF**,
+**В режиме `--pdf-ocr off` даже одна страница без извлекаемого текста отклоняет весь PDF**,
 включая намеренно пустую страницу. Пустое или пробельное извлечение возвращает
 `pdf_no_text: page=N`. Ошибка открытия, обхода страниц или чтения содержимого —
 `pdf_parse_error`; файл без страниц тоже отклоняется как `pdf_parse_error`.
@@ -530,7 +530,7 @@ text/sections штатной M5.3 и печатает `PDF_QUOTE` и `PDF_REF`. 
 Срок рассмотрения обращения по гарантии — 3 рабочих дня.
 ```
 
-Реальный скан даёт `pdf_no_text: page=1`, PDF с пустой второй страницей —
+В режиме `--pdf-ocr off` реальный скан даёт `pdf_no_text: page=1`, PDF с пустой второй страницей —
 `pdf_no_text: page=2`, повреждённый PDF — `pdf_parse_error`. В каждой смешанной
 партии с верными хешами следующий файл сохранён: `loaded=1`, `failed=1`,
 `incomplete=true`, CLI exit 2. При неверном хеше — `content_hash_mismatch`.
@@ -569,3 +569,112 @@ M5.2 и возвращает воспроизводимые чанки с про
 через клиент M2. Нужны миграция 0005 и локальная конфигурация LLM_*.
 Результаты управляемых проверок, статус живого прогона и команды:
 [отчёт M5.8](m58-grounded-generation.md).
+
+### PDF OCR и R-C6
+
+`--pdf-ocr off|tesseract` по умолчанию выключен. Проверка SHA-256 исходных
+байтов предшествует PDF и OCR. Текстовые страницы обрабатываются прежним путём;
+пустой слой при `off` даёт `pdf_no_text: page=N`. При `tesseract` конкретная
+физическая страница рендерится Poppler при 300 DPI из тех же проверенных байтов,
+затем распознаётся `tesseract page.png stdout -l rus --psm 3`.
+Временный каталог удаляется при успехе и ошибке. Каждый процесс ограничен 60 секундами.
+Пустой OCR даёт `ocr_no_text: page=N`, тайм-аут — `ocr_timeout: page=N`,
+ошибка процесса/доступа — `ocr_process_error: page=N`. Намеренно пустая страница
+также отклоняет весь файл. Ошибка поздней страницы не сохраняет частичный документ;
+следующий файл обрабатывается, партия получает `incomplete=true`, CLI — exit 2.
+
+В `sections` OCR-страницы сохраняются `extraction_method=ocr`, `ocr_engine`,
+`ocr_engine_version`, `ocr_language=rus`, `render_dpi=300`,
+`quality_review_required=true`, исходный физический `page` (с 1).
+Внутренние переносы сохраняются; удаляются только завершающие CR/LF.
+Даже при разрешающем manifest весь документ остаётся `quarantine`, `admitted=false`,
+с причиной `ocr_quality_review_required`. `manifest_status` хранится отдельно.
+Повтор и наличие scope не подтверждают качество. Индексация отклоняет такой документ
+до нарезки и embeddings. При обновлении существующей записи триггер ACL переводит
+старые чанки в quarantine, и retrieval их не выдаёт. При ошибке обновления прежний
+проверенный текст сохраняется, доверенный отзыв прав применяется как раньше.
+Ручное подтверждение OCR, PNG и JSON не входят в этот шаг.
+
+Реальный прогон: Tesseract 5.3.0, Poppler/pdftoppm 22.12.0, `rus`, `--psm 3`,
+300 DPI. Сырой stdout (в конце также завершающий перевод строки):
+
+```text
+РЕГЛАМЕНТ ВЫЕЗДА МАСТЕРА
+
+Мастер выезжает в течение 24 часов.
+Срочные заявки — в день обращения.
+При отсутствии клиента выезд переносится.
+
+Оплата после выполнения работ.
+```
+
+«24 часов» и «Срочные заявки — в день обращения.» совпали с изображением,
+включая длинное тире. Абзацные разрывы выше — результат Tesseract.
+Это не результат controlled_downstream: в R-C6 отдельно подаётся точный
+`corrupted_text` из `fixtures/ocr.json`. При published/all и действующей дате
+проверяется весь путь ingestion → запрет индексации (0 вызовов embeddings) →
+retrieval без кандидатов → `found=false, sources=[], reason=no_evidence`.
+В отдельном состоянии БД текстовый PDF с `clean_text` проходит тот же путь и
+возвращает цитату с источником. Дополнительно проверяется обновление ранее
+опубликованной записи непроверенным OCR и исчезновение её старых чанков из поиска.
+
+Воспроизведение из корня проекта (Docker network и кэш модели — как в M5.3 выше).
+Создаётся отдельный PostgreSQL без постоянного тома; существующие intake/intake_test
+не используются. Dockerfile ставит `poppler-utils`, `tesseract-ocr`,
+`tesseract-ocr-rus`; новых Python-зависимостей нет, сборка выполняет `uv sync --locked`.
+
+```bash
+docker build -f docker/Dockerfile -t student-ocr-check:local .
+docker run -d --name student-ocr-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+until docker exec student-ocr-test-db pg_isready -U intake -d intake_test; do sleep 1; done
+
+run_ocr() {
+  docker run --rm --network student-course-2026-09-20_default -i \
+    -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-ocr-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e APP_ENV=local -e JWT_TTL_MIN=60 -e LOG_LEVEL=WARNING \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 student-ocr-check:local "$@"
+}
+run_ocr uv run pytest tests/unit/test_pdf_ocr.py tests/integration/test_pdf_ocr.py -s
+run_ocr make test
+run_ocr make lint
+run_ocr make typecheck
+git diff --check
+
+# Тестовая фикстура удаляет схему; восстановить перед ручным CLI-прогоном.
+run_ocr uv run alembic upgrade head
+run_ocr python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/reglament_vyezda_SCAN.pdf --pdf-ocr tesseract
+run_ocr tesseract --version
+run_ocr pdftoppm -v
+# Независимый сырой OCR без импорта: временные файлы исчезают с контейнером.
+run_ocr sh -c 'pdftoppm -f 1 -l 1 -singlefile -r 300 -png \
+  data/course_pack/fixtures/legacy_formats/reglament_vyezda_SCAN.pdf /tmp/page && \
+  tesseract /tmp/page.png stdout -l rus --psm 3'
+# Удалять только созданный для этого прогона контейнер.
+docker rm -f student-ocr-test-db
+```
+
+Нарезка M5.3 сохраняет прежний предел: слишком длинный неделимый абзац отклоняется,
+а не обрезается. Номера страниц и фактические границы section_refs проверяются
+на сохранённом смешанном PDF прямым вызовом chunk_document без публикации OCR.
+
+Проверка шага: профильные OCR-тесты — 14 passed; OCR вместе с регрессиями
+Markdown/CSV/XLSX/DOCX/PDF и индекса — 118 passed. Полный `make test` —
+244 passed, 1 skipped (live LLM), 2 warnings из существующих тестов embeddings/JWT.
+`make lint`, `make typecheck` (48 файлов) и `git diff --check` прошли.
+Образ собран с `uv sync --locked`. После проверки временный PostgreSQL удалён;
+для повторения команд его нужно создать заново по инструкции выше.

@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.knowledge import KBDocument
+from app.services.pdf_ocr import OCRError, recognize_page
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -312,18 +313,29 @@ def extract_docx(raw: bytes) -> tuple[str, list[dict[str, object]]]:
     return text, sections
 
 
-def extract_pdf(raw: bytes) -> tuple[str, list[dict[str, object]]]:
-    """Text layer only: every physical page must yield text before saving."""
+def extract_pdf(raw: bytes, *, pdf_ocr: str = "off") -> tuple[str, list[dict[str, object]]]:
+    """Every physical page must yield text before saving; OCR requires review."""
+    if pdf_ocr not in {"off", "tesseract"}:
+        raise IngestionError("invalid_pdf_ocr_mode")
     sections: list[dict[str, object]] = []
     try:
         reader = PdfReader(io.BytesIO(raw), strict=True)
         for number, page in enumerate(reader.pages, 1):
             content = page.extract_text().rstrip("\r\n")
+            section: dict[str, object] = {
+                "heading": f"Страница {number}",
+                "level": 1,
+                "page": number,
+                "text": content,
+            }
             if not content.strip():
-                raise IngestionError(f"pdf_no_text: page={number}")
-            sections.append(
-                {"heading": f"Страница {number}", "level": 1, "page": number, "text": content}
-            )
+                if pdf_ocr == "off":
+                    raise IngestionError(f"pdf_no_text: page={number}")
+                try:
+                    section.update(recognize_page(raw, number))
+                except OCRError as exc:
+                    raise IngestionError(str(exc)) from exc
+            sections.append(section)
     except IngestionError:
         raise
     except Exception as exc:
@@ -406,7 +418,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     )
 
 
-def prepare_text(document: DocumentInput) -> None:
+def prepare_text(document: DocumentInput, pdf_ocr: str = "off") -> None:
     values = document.values
     path = PROJECT_ROOT / values["filename"]
     try:
@@ -425,7 +437,15 @@ def prepare_text(document: DocumentInput) -> None:
         ".docx": extract_docx,
         ".pdf": extract_pdf,
     }[path.suffix.lower()]
-    content, sections = parser(raw)
+    content, sections = (
+        extract_pdf(raw, pdf_ocr=pdf_ocr) if path.suffix.lower() == ".pdf" else parser(raw)
+    )
+    if any(s.get("quality_review_required") for s in sections):
+        values["status"] = "quarantine"
+        document.admitted = False
+        values["ingestion_reason"] = ";".join(
+            filter(None, [values["ingestion_reason"], "ocr_quality_review_required"])
+        )
     values.update(content_hash=digest, text=content, sections=sections)
 
 
@@ -493,7 +513,7 @@ async def save_document(session: AsyncSession, values: dict[str, Any]) -> int:
 
 
 async def ingest_markdown(
-    session: AsyncSession, manifest: Path, filenames: list[str]
+    session: AsyncSession, manifest: Path, filenames: list[str], *, pdf_ocr: str = "off"
 ) -> dict[str, Any]:
     entries = await asyncio.to_thread(read_manifest, manifest)
     reports: list[dict[str, Any]] = []
@@ -502,7 +522,7 @@ async def ingest_markdown(
         try:
             document = await asyncio.to_thread(prepare_metadata, manifest, filename, entries)
             try:
-                await asyncio.to_thread(prepare_text, document)
+                await asyncio.to_thread(prepare_text, document, pdf_ocr)
             except IngestionError:
                 report["access_restricted"] = await restrict_after_file_error(session, document)
                 raise
