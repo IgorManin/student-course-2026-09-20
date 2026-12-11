@@ -1,9 +1,11 @@
-"""M5.2: Markdown из файлов, допуск из manifest, независимая транзакция на источник."""
+"""M5.2: Markdown/FAQ CSV, допуск из manifest, транзакция на источник."""
 
 from __future__ import annotations
 
 import asyncio
+import csv
 import hashlib
+import io
 import json
 import re
 from dataclasses import dataclass
@@ -118,6 +120,63 @@ def extract_markdown(raw: bytes) -> tuple[str, list[dict[str, object]]]:
     return text, sections
 
 
+def extract_csv(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    """One FAQ record per section; row numbers exclude the header (row=0).
+
+    csv.reader handles delimiters, escaping and multiline quoted values. Its strict
+    mode still accepts quotes inside unquoted fields, so validate the consumed
+    record's quoting grammar too, without splitting fields ourselves.
+    """
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeError as exc:
+        raise IngestionError("invalid_utf8") from exc
+    lines = io.StringIO(decoded, newline="").readlines()
+    reader = csv.reader(lines, strict=True)
+    field = r'(?:[^",\r\n]*|"(?:[^"]|"")*")'
+    record_pattern = re.compile(field + r"(?:," + field + r")*(?:\r\n|\r|\n)?")
+
+    def read_record(row: int) -> list[str] | None:
+        start = reader.line_num
+        try:
+            values = next(reader, None)
+        except csv.Error as exc:
+            raise IngestionError(f"csv_parse_error: row={row}") from exc
+        if values is None:
+            return None
+        original = "".join(lines[start : reader.line_num])
+        if "\x00" in original:
+            raise IngestionError(f"csv_nul: row={row}")
+        if record_pattern.fullmatch(original) is None:
+            raise IngestionError(f"csv_invalid_quotes: row={row}")
+        return values
+
+    header = read_record(0)
+    if header is None or len(header) != 3 or set(header) != {"question", "answer", "section"}:
+        raise IngestionError("csv_invalid_header: expected question,answer,section; row=0")
+    sections: list[dict[str, object]] = []
+    row = 1
+    while (values := read_record(row)) is not None:
+        if len(values) != len(header):
+            raise IngestionError(f"csv_field_count: row={row}; expected=3; actual={len(values)}")
+        fields = dict(zip(header, values, strict=True))
+        for name, value in fields.items():
+            if not value.strip():
+                raise IngestionError(f"csv_empty_field: row={row}; field={name}")
+        sections.append(
+            {
+                "heading": fields["section"],
+                "level": 1,
+                "text": f"Вопрос: {fields['question']}\nОтвет: {fields['answer']}",
+            }
+        )
+        row += 1
+    if not sections:
+        raise IngestionError("csv_empty_data")
+    text = "\n\n".join(f"{s['heading']}\n{s['text']}" for s in sections)
+    return text, sections
+
+
 def read_manifest(path: Path) -> list[dict[str, Any]]:
     try:
         entries = json.loads(path.read_bytes())
@@ -140,7 +199,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     path = (root / filename).resolve()
     if Path(filename).is_absolute() or not path.is_relative_to(root):
         raise IngestionError("path_outside_manifest_directory")
-    if path.suffix.lower() != ".md":
+    if path.suffix.lower() not in {".md", ".csv"}:
         raise IngestionError("unsupported_format")
     relative = path.relative_to(root).as_posix()
     matches = [item for item in entries if item.get("file") == relative]
@@ -201,7 +260,8 @@ def prepare_text(document: DocumentInput) -> None:
     digest = hashlib.sha256(raw).hexdigest()
     if values["content_hash"] is not None and values["content_hash"] != digest:
         raise IngestionError("content_hash_mismatch")
-    content, sections = extract_markdown(raw)
+    parser = extract_csv if path.suffix.lower() == ".csv" else extract_markdown
+    content, sections = parser(raw)
     values.update(content_hash=digest, text=content, sections=sections)
 
 

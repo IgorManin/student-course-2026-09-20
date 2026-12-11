@@ -1,4 +1,4 @@
-"""CLI M5.2: python -m app.ingest --manifest PATH --file faq-1.md."""
+"""CLI M5.2: load Markdown or FAQ CSV with --manifest PATH --file RELATIVE_PATH."""
 
 from __future__ import annotations
 

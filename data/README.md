@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы для будущих загрузчиков M5.2 | сейчас не импортируются |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV можно явно загрузить в quarantine; остальные форматы — следующие шаги |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -94,7 +94,7 @@ exit 1 — ошибка файла/БД, транзакция не опубли�
 manifest. Сидинг читает только три указанных JSON напрямую: это позволяет
 проверять новые партии и обновления без изменения учебного пакета и его эталонов.
 
-## M5.2 — текстовая загрузка Markdown
+## M5.2 — текстовая загрузка Markdown и FAQ CSV
 
 После миграции `0003` загрузчик сохраняет извлечённый текст и упорядоченные разделы
 в `kb_documents.text/sections`. Раздел содержит `heading`, `level`, `text` и связан
@@ -104,8 +104,24 @@ manifest. Сидинг читает только три указанных JSON 
 Поддерживаются ATX-заголовки (`#`–`######`) учебного пакета и fenced code blocks:
 заголовок внутри кода не начинает новый раздел. Повторяющиеся заголовки не теряются.
 Содержимое абзацев и Markdown-разметка внутри них сохраняются; это не HTML-renderer
-и не полный CommonMark-парсер. Заголовки Setext и остальные форматы — вне этого этапа.
+и не полный CommonMark-парсер. Заголовки Setext, XLSX и OCR — вне этого этапа.
 Текст берётся только из UTF-8-файла, `manifest.sections` не используется как текст.
+
+FAQ CSV читается стандартным csv.reader, UTF-8 (допустим BOM). Заголовок содержит
+ровно question, answer, section, в любом порядке; сопоставление идёт по именам.
+Каждая запись даёт отдельный элемент sections с heading=section, level=1 и текстом
+«Вопрос: …\nОтвет: …». Порядок и повторяющиеся названия разделов сохраняются.
+Текст документа собирается из heading и text через один перевод строки, между
+элементами — пустая строка, по контракту M5.3. Один CSV — один KBDocument.
+CSV не проходит через Markdown-парсер; SHA-256 проверяется до выбора парсера.
+
+Неправильный заголовок, число полей, пустые обязательные значения, NUL и неверные
+кавычки отклоняют весь файл через IngestionError. csv.reader(strict=True) дополнен
+проверкой кавычек исходной записи: сам reader допускает кавычки внутри некавыченного
+поля. Экранированные двойные кавычки и многострочные поля поддерживаются.
+Номер row в причине — номер записи данных с 1, а не физической строки; заголовок
+имеет row=0. Текст полей в ошибку не включается. Даже после корректных записей ошибка
+не сохраняет частичный документ; следующий файл обрабатывается обычным путём.
 
 Из manifest берутся `source_id`, `version`, `scope`, `status`, `valid_from/to`,
 `applies_to`. Хеш проверяется **до** извлечения: SHA-256 исходных байтов, включая
@@ -141,6 +157,9 @@ run_source uv run python -m app.ingest \
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
   --file legacy_formats/faq.md
+run_source uv run python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/faq.csv
 ```
 
 `--file` можно повторить для партии; пути считаются относительно manifest.
@@ -159,6 +178,71 @@ manifest от оператора; это доверенная конфигура
 CLI: exit 0 — все выбранные файлы обработаны (карантин не ошибка парсинга),
 exit 2 — партия неполна, exit 1 — ошибка manifest. JSON-отчёт идёт в stdout,
 тексты документов в него не включаются. Для проверки текста читайте запись БД.
+
+### Проверка CSV после первого ответа M5.8
+
+Настоящий faq.csv дал 4 раздела: процессы, режим, оплата, процессы. Фактический
+элемент sections[2], прочитанный из PostgreSQL:
+
+```json
+{"heading":"оплата","level":1,"text":"Вопрос: Принимаете карты?\nОтвет: Да, оплата после работ"}
+```
+
+Повтор сохранил тот же document_id и одну строку документа. status=quarantine,
+access_scope=NULL, version=NULL, admitted=false. Прямой вызов chunk_document на
+тексте и метаданных ORM сохранил вопрос и полный ответ вместе; section_refs с
+section_index=2 и section=«оплата» охватывает эту пару. Записей kb_chunks не создано.
+
+Смешанная партия: bad.csv содержит две корректные записи и ошибочную третью;
+после него идёт good.csv. У обоих в тестовом manifest верный SHA-256.
+Результат: loaded=1, failed=1, incomplete=true; bad.csv получает
+csv_invalid_quotes: row=3, good.csv сохранён с четырьмя разделами. В БД только
+good.csv, частичного bad.csv нет. Через app.ingest подтверждён exit 2.
+
+Для проверок создан отдельный временный PostgreSQL-контейнер без постоянного тома,
+с БД intake_test внутри него. Штатный guard фикстур и сами фикстуры не изменялись.
+Существующие intake/intake_test находятся в другом контейнере и не очищаются.
+Команды из корня проекта (используют уже собранные образы и локальный кеш M4):
+
+```bash
+docker run -d --name student-csv-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+
+run_csv() {
+  docker compose -p student-course-2026-09-20 -f docker/docker-compose.yml \
+    run --rm --no-deps -T -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-csv-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 app "$@"
+}
+run_csv uv run pytest tests/unit/test_csv_ingestion.py \
+  tests/integration/test_csv_ingestion.py tests/unit/test_markdown_ingestion.py \
+  tests/integration/test_markdown_ingestion.py -s
+run_csv make test
+run_csv make lint
+run_csv make typecheck
+git diff --check
+# После окончания проверок удаляется только созданный выше временный контейнер.
+docker rm -f student-csv-test-db
+```
+
+Профильный набор CSV и регрессии Markdown: **46 passed**. Полный make test:
+**183 passed, 1 skipped** (платный LLM-тест). make lint прошёл, включая проверку
+форматирования; make typecheck — 47 файлов без ошибок; git diff --check прошёл.
+Контрольные суммы полных дампов данных intake и исходной intake_test до и после
+совпали; все 6 записей llm_calls сохранены. Временный контейнер удалён.
+Миграции, зависимости, учебные исходники и алгоритм M5.3 не менялись.
+Платных LLM-вызовов нет. Изменения оставлены локально для отдельного ревью.
 
 ## M5.3 — нарезка проверенного текста
 
