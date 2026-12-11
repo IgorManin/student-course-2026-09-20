@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX можно явно загрузить в quarantine; остальные форматы — следующие шаги |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/текстовый PDF можно явно загрузить в quarantine; OCR и остальные форматы — следующие шаги |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -94,7 +94,7 @@ exit 1 — ошибка файла/БД, транзакция не опубли�
 manifest. Сидинг читает только три указанных JSON напрямую: это позволяет
 проверять новые партии и обновления без изменения учебного пакета и его эталонов.
 
-## M5.2 — текстовая загрузка Markdown, FAQ CSV, XLSX и DOCX
+## M5.2 — текстовая загрузка Markdown, FAQ CSV, XLSX, DOCX и PDF
 
 После миграции `0003` загрузчик сохраняет извлечённый текст и упорядоченные разделы
 в `kb_documents.text/sections`. Раздел содержит `heading`, `level`, `text` и связан
@@ -171,7 +171,7 @@ XLSX читается openpyxl из уже проверенных исходны
 Из корня проекта с функцией `run_source`, определённой выше:
 
 ```bash
-dc build app # Установить зависимости из текущего uv.lock, включая openpyxl и python-docx.
+dc build app # Установить зависимости из текущего uv.lock, включая парсеры документов.
 run_source uv run alembic upgrade head
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/kb/manifest.json --file faq-1.md
@@ -187,6 +187,9 @@ run_source uv run python -m app.ingest \
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
   --file legacy_formats/zony_i_pravila.docx
+run_source uv run python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/garantia_usloviya.pdf
 ```
 
 `--file` можно повторить для партии; пути считаются относительно manifest.
@@ -354,7 +357,7 @@ docker rm -f student-xlsx-test-db
 Вложенные/объединённые таблицы и строки с пропущенными крайними колонками
 отклоняются как `docx_unsupported_table`; пустые или повторяющиеся заголовки
 отклоняются явно. Колонтитулы, примечания, исправления Word и текстовые поля
-не входят в контракт извлечения. PDF и OCR — следующие этапы.
+не входят в контракт извлечения. OCR — отдельный этап.
 Ошибки открытия пакета, XML и чтения блоков дают `docx_parse_error`.
 Результат не сохраняется до завершения разбора всего документа.
 
@@ -427,6 +430,113 @@ quarantine, admitted=false, NULL scope/версия/даты, прежний ID,
 
 Проверки в контейнере с обновлённым lock-файлом: профильный набор **75 passed**;
 `make test` — **212 passed, 1 skipped** (платный LLM-тест). `make lint`,
+`make typecheck` (47 файлов) и `git diff --check` прошли. Data-only дампы
+существующих `intake` и `intake_test` до/после совпали после исключения случайных
+маркеров `\restrict`/`\unrestrict`. Временный PostgreSQL удалён.
+Схема БД, алгоритм M5.3 и учебные исходники не менялись.
+
+### PDF с текстовым слоем
+
+`extract_pdf` получает исходные байты после общей проверки SHA-256 и читает их
+через `PdfReader(BytesIO(raw), strict=True)`. Один файл — один документ, страницы
+обходятся по порядку. У каждой страницы собственный section с
+`heading="Страница N"`, `level=1`, `page=N`; физическая нумерация начинается с 1.
+Заголовок документа остаётся внутри текста страницы. Удаляются только завершающие
+CR/LF извлечения, внутренние переводы строк и формулировки сохраняются.
+Текст документа собирается из sections по общему контракту M5.3.
+
+**До появления OCR даже одна страница без извлекаемого текста отклоняет весь PDF**,
+включая намеренно пустую страницу. Пустое или пробельное извлечение возвращает
+`pdf_no_text: page=N`. Ошибка открытия, обхода страниц или чтения содержимого —
+`pdf_parse_error`; файл без страниц тоже отклоняется как `pdf_parse_error`.
+Ни заголовок `Страница N`, ни отсутствие исключения при открытии не считаются
+успешным извлечением. Сохранение выполняется только после чтения всех страниц.
+Следующий файл партии обрабатывается обычным путём, ошибки дают CLI exit 2.
+Настоящий `reglament_vyezda_SCAN.pdf` открывается, но возвращает пустой текст:
+`pdf_no_text: page=1`. OCR автоматически не запускается.
+
+`garantia_usloviya.pdf` даёт один section: заголовок «Условия гарантии» и четыре
+предложения, включая срок 12 месяцев с даты акта и полное исключение по вине клиента.
+Штатная M5.3 сохраняет `page=1` в `section_refs`. Если неделимый абзац превышает
+окно M5.3, нарезка возвращает `atomic_block_exceeds_window`, а не обрезает текст.
+Этот шаг не меняет алгоритм нарезки длинных страниц.
+
+### Проверка PDF в отдельном PostgreSQL
+
+Зависимость добавлена через `uv add --no-sync 'pypdf>=6.21,<7'`; lock фиксирует
+pypdf 6.21.4. Сборка использует штатный `uv sync --locked`. Нужны сеть Compose,
+образ PostgreSQL и локальный кеш M4, как в проверках выше. БД ниже находится
+в отдельном временном контейнере; существующие intake/intake_test не очищаются.
+
+```bash
+docker build -f docker/Dockerfile -t student-pdf-check:local .
+docker run -d --name student-pdf-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+
+run_pdf() {
+  docker run --rm --network student-course-2026-09-20_default -i \
+    -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-pdf-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 student-pdf-check:local "$@"
+}
+run_pdf uv run pytest tests/unit/test_pdf_ingestion.py \
+  tests/integration/test_pdf_ingestion.py tests/unit/test_markdown_ingestion.py \
+  tests/integration/test_markdown_ingestion.py tests/unit/test_csv_ingestion.py \
+  tests/integration/test_csv_ingestion.py tests/unit/test_xlsx_ingestion.py \
+  tests/integration/test_xlsx_ingestion.py tests/unit/test_docx_ingestion.py \
+  tests/integration/test_docx_ingestion.py -s
+run_pdf make test
+run_pdf make lint
+run_pdf make typecheck
+git diff --check
+docker rm -f student-pdf-test-db
+```
+
+Тест настоящего PDF дважды вызывает CLI, читает запись PostgreSQL и проверяет
+один документ с прежним ID, quarantine, admitted=false, NULL scope/версию/даты,
+отсутствие `kb_chunks`. Через `metadata_from_document` передаёт сохранённые
+text/sections штатной M5.3 и печатает `PDF_QUOTE` и `PDF_REF`. Проверяет всю страницу
+по фактическим границам ссылки, не фиксируя смещения, токены или число чанков.
+Смешанные партии отдельно проверяют скан, пустую вторую страницу после читаемой
+первой и повреждённый PDF с верным хешем. Следующий корректный файл сохраняется;
+частичного документа нет. Неверный хеш повреждённого файла отклоняется до парсера.
+
+Фактическая ссылка из проверки сохранённого документа:
+
+```json
+{"section":"Страница 1","section_index":0,"page":1,"start_char":0,"end_char":257}
+```
+
+Срез по этим границам:
+
+```text
+Страница 1
+
+Условия гарантии
+Гарантия на выполненные работы — 12 месяцев с даты акта.
+Гарантия не распространяется на повреждения по вине клиента.
+Для гарантийного случая необходим номер заявки и акт.
+Срок рассмотрения обращения по гарантии — 3 рабочих дня.
+```
+
+Реальный скан даёт `pdf_no_text: page=1`, PDF с пустой второй страницей —
+`pdf_no_text: page=2`, повреждённый PDF — `pdf_parse_error`. В каждой смешанной
+партии с верными хешами следующий файл сохранён: `loaded=1`, `failed=1`,
+`incomplete=true`, CLI exit 2. При неверном хеше — `content_hash_mismatch`.
+
+Проверки в контейнере с обновлённым lock-файлом: профильный набор **93 passed**;
+`make test` — **230 passed, 1 skipped** (платный LLM-тест). `make lint`,
 `make typecheck` (47 файлов) и `git diff --check` прошли. Data-only дампы
 существующих `intake` и `intake_test` до/после совпали после исключения случайных
 маркеров `\restrict`/`\unrestrict`. Временный PostgreSQL удалён.

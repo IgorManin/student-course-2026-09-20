@@ -1,4 +1,4 @@
-"""M5.2: Markdown/FAQ CSV/XLSX/DOCX, manifest и транзакция на источник."""
+"""M5.2: Markdown/FAQ CSV/XLSX/DOCX/PDF, manifest и транзакция на источник."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from typing import Any
 from docx import Document
 from docx.text.paragraph import Paragraph
 from openpyxl import load_workbook
+from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import insert
@@ -311,6 +312,29 @@ def extract_docx(raw: bytes) -> tuple[str, list[dict[str, object]]]:
     return text, sections
 
 
+def extract_pdf(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    """Text layer only: every physical page must yield text before saving."""
+    sections: list[dict[str, object]] = []
+    try:
+        reader = PdfReader(io.BytesIO(raw), strict=True)
+        for number, page in enumerate(reader.pages, 1):
+            content = page.extract_text().rstrip("\r\n")
+            if not content.strip():
+                raise IngestionError(f"pdf_no_text: page={number}")
+            sections.append(
+                {"heading": f"Страница {number}", "level": 1, "page": number, "text": content}
+            )
+    except IngestionError:
+        raise
+    except Exception as exc:
+        # Opening, page traversal and content-stream decoding can all fail.
+        raise IngestionError("pdf_parse_error") from exc
+    if not sections:
+        raise IngestionError("pdf_parse_error")
+    text = "\n\n".join(f"{s['heading']}\n{s['text']}" for s in sections)
+    return text, sections
+
+
 def read_manifest(path: Path) -> list[dict[str, Any]]:
     try:
         entries = json.loads(path.read_bytes())
@@ -333,7 +357,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     path = (root / filename).resolve()
     if Path(filename).is_absolute() or not path.is_relative_to(root):
         raise IngestionError("path_outside_manifest_directory")
-    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx"}:
+    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx", ".pdf"}:
         raise IngestionError("unsupported_format")
     relative = path.relative_to(root).as_posix()
     matches = [item for item in entries if item.get("file") == relative]
@@ -399,6 +423,7 @@ def prepare_text(document: DocumentInput) -> None:
         ".csv": extract_csv,
         ".xlsx": extract_xlsx,
         ".docx": extract_docx,
+        ".pdf": extract_pdf,
     }[path.suffix.lower()]
     content, sections = parser(raw)
     values.update(content_hash=digest, text=content, sections=sections)

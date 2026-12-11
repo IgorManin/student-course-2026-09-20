@@ -20,6 +20,7 @@ dependencies = [
     "httpx>=0.28",
     "openpyxl>=3.1,<4",
     "python-docx>=1.2,<2",
+    "pypdf>=6.21,<7",
 ]
 
 [dependency-groups]
