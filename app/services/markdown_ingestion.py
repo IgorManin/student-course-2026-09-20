@@ -1,4 +1,4 @@
-"""M5.2: Markdown/FAQ CSV, допуск из manifest, транзакция на источник."""
+"""M5.2: Markdown/FAQ CSV/XLSX, допуск из manifest, транзакция на источник."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import insert
@@ -177,6 +178,72 @@ def extract_csv(raw: bytes) -> tuple[str, list[dict[str, object]]]:
     return text, sections
 
 
+def extract_xlsx(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    """One section per nonempty data row; first row holds positional headers."""
+    sections: list[dict[str, object]] = []
+    try:
+        workbook = load_workbook(io.BytesIO(raw), read_only=True, data_only=False, keep_links=False)
+        try:
+            for sheet in workbook.worksheets:
+                rows = sheet.iter_rows()
+
+                def values_for(cells: Any, title: str = sheet.title) -> list[str]:
+                    values: list[str] = []
+                    for cell in cells:
+                        if cell.data_type == "f":
+                            raise IngestionError(
+                                f"xlsx_formula: sheet={title}; cell={cell.coordinate}"
+                            )
+                        if cell.data_type == "e":
+                            raise IngestionError(
+                                f"xlsx_cell_error: sheet={title}; cell={cell.coordinate}"
+                            )
+                        value = "" if cell.value is None else str(cell.value)
+                        if "\x00" in value:
+                            raise IngestionError("xlsx_nul")
+                        values.append(value)
+                    return values
+
+                headers = values_for(next(rows, ()))
+                # Ignore trailing formatting-only columns, never interior blanks.
+                while headers and not headers[-1].strip():
+                    headers.pop()
+                if not headers or any(not h.strip() for h in headers):
+                    raise IngestionError(f"xlsx_invalid_header: sheet={sheet.title}; row=1")
+                if len(set(headers)) != len(headers):
+                    raise IngestionError(f"xlsx_duplicate_header: sheet={sheet.title}; row=1")
+                for row_number, cells in enumerate(rows, 2):
+                    values = values_for(cells)
+                    if not any(value.strip() for value in values):
+                        continue
+                    if any(value.strip() for value in values[len(headers) :]):
+                        raise IngestionError(
+                            f"xlsx_missing_header: sheet={sheet.title}; row={row_number}"
+                        )
+                    values = (values + [""] * len(headers))[: len(headers)]
+                    sections.append(
+                        {
+                            "heading": f"{sheet.title} — строка {row_number}",
+                            "level": 1,
+                            "text": "\n".join(
+                                f"{header}: {value}"
+                                for header, value in zip(headers, values, strict=True)
+                            ),
+                        }
+                    )
+        finally:
+            workbook.close()
+    except IngestionError:
+        raise
+    except Exception as exc:
+        # The third-party reader can fail during opening or lazy row iteration.
+        raise IngestionError("xlsx_parse_error") from exc
+    if not sections:
+        raise IngestionError("xlsx_empty_data")
+    text = "\n\n".join(f"{s['heading']}\n{s['text']}" for s in sections)
+    return text, sections
+
+
 def read_manifest(path: Path) -> list[dict[str, Any]]:
     try:
         entries = json.loads(path.read_bytes())
@@ -199,7 +266,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     path = (root / filename).resolve()
     if Path(filename).is_absolute() or not path.is_relative_to(root):
         raise IngestionError("path_outside_manifest_directory")
-    if path.suffix.lower() not in {".md", ".csv"}:
+    if path.suffix.lower() not in {".md", ".csv", ".xlsx"}:
         raise IngestionError("unsupported_format")
     relative = path.relative_to(root).as_posix()
     matches = [item for item in entries if item.get("file") == relative]
@@ -260,7 +327,9 @@ def prepare_text(document: DocumentInput) -> None:
     digest = hashlib.sha256(raw).hexdigest()
     if values["content_hash"] is not None and values["content_hash"] != digest:
         raise IngestionError("content_hash_mismatch")
-    parser = extract_csv if path.suffix.lower() == ".csv" else extract_markdown
+    parser = {".md": extract_markdown, ".csv": extract_csv, ".xlsx": extract_xlsx}[
+        path.suffix.lower()
+    ]
     content, sections = parser(raw)
     values.update(content_hash=digest, text=content, sections=sections)
 

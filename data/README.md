@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV можно явно загрузить в quarantine; остальные форматы — следующие шаги |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX можно явно загрузить в quarantine; остальные форматы — следующие шаги |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -94,7 +94,7 @@ exit 1 — ошибка файла/БД, транзакция не опубли�
 manifest. Сидинг читает только три указанных JSON напрямую: это позволяет
 проверять новые партии и обновления без изменения учебного пакета и его эталонов.
 
-## M5.2 — текстовая загрузка Markdown и FAQ CSV
+## M5.2 — текстовая загрузка Markdown, FAQ CSV и XLSX
 
 После миграции `0003` загрузчик сохраняет извлечённый текст и упорядоченные разделы
 в `kb_documents.text/sections`. Раздел содержит `heading`, `level`, `text` и связан
@@ -104,7 +104,7 @@ manifest. Сидинг читает только три указанных JSON 
 Поддерживаются ATX-заголовки (`#`–`######`) учебного пакета и fenced code blocks:
 заголовок внутри кода не начинает новый раздел. Повторяющиеся заголовки не теряются.
 Содержимое абзацев и Markdown-разметка внутри них сохраняются; это не HTML-renderer
-и не полный CommonMark-парсер. Заголовки Setext, XLSX и OCR — вне этого этапа.
+и не полный CommonMark-парсер. Заголовки Setext и OCR — вне этого этапа.
 Текст берётся только из UTF-8-файла, `manifest.sections` не используется как текст.
 
 FAQ CSV читается стандартным csv.reader, UTF-8 (допустим BOM). Заголовок содержит
@@ -122,6 +122,26 @@ CSV не проходит через Markdown-парсер; SHA-256 провер
 Номер row в причине — номер записи данных с 1, а не физической строки; заголовок
 имеет row=0. Текст полей в ошибку не включается. Даже после корректных записей ошибка
 не сохраняет частичный документ; следующий файл обрабатывается обычным путём.
+
+XLSX читается openpyxl из уже проверенных исходных байтов, с `read_only=True`,
+`data_only=False`, `keep_links=False`; открытая книга закрывается и при ошибке.
+Одна книга даёт один документ. Листы обходятся в порядке книги, первая строка
+каждого листа задаёт заголовки столбцов. Каждая непустая строка данных становится
+отдельным разделом: `heading="<имя листа> — строка <номер Excel>"`, `level=1`.
+В `text` раздела пары `заголовок: значение` соединены одиночными переводами строк.
+Имена листов, заголовки и значения берутся из книги; пустая ячейка сохраняет
+позицию и пустое значение, ноль и литерал `-` не теряются. Пустые строки данных
+пропускаются без перенумерации физических строк. Хвостовые пустые заголовки
+игнорируются, но непустое значение без заголовка, пустой заголовок внутри таблицы
+или повтор заголовка дают ошибку. Пустая таблица не создаёт документ.
+
+Формулы отклоняются с `xlsx_formula: sheet=<лист>; cell=<координата>`;
+ошибки ячеек Excel — с `xlsx_cell_error`. Формулы не вычисляются и кешированные
+результаты не используются. Ошибки открытия и чтения книги дают `xlsx_parse_error`.
+Любая ошибка отклоняет весь файл, включая ранее прочитанные строки.
+Текст документа собирается из разделов по тому же контракту M5.3, что и CSV.
+Четыре пары одной строки остаются одним блоком; `section_refs` сохраняет ссылку
+на конкретную строку даже при объединении соседних разделов в один чанк.
 
 Из manifest берутся `source_id`, `version`, `scope`, `status`, `valid_from/to`,
 `applies_to`. Хеш проверяется **до** извлечения: SHA-256 исходных байтов, включая
@@ -151,6 +171,7 @@ CSV не проходит через Markdown-парсер; SHA-256 провер
 Из корня проекта с функцией `run_source`, определённой выше:
 
 ```bash
+dc build app # Установить зависимости из текущего uv.lock, включая openpyxl.
 run_source uv run alembic upgrade head
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/kb/manifest.json --file faq-1.md
@@ -160,6 +181,9 @@ run_source uv run python -m app.ingest \
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
   --file legacy_formats/faq.csv
+run_source uv run python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/reglament_SLA.xlsx
 ```
 
 `--file` можно повторить для партии; пути считаются относительно manifest.
@@ -243,6 +267,72 @@ docker rm -f student-csv-test-db
 совпали; все 6 записей llm_calls сохранены. Временный контейнер удалён.
 Миграции, зависимости, учебные исходники и алгоритм M5.3 не менялись.
 Платных LLM-вызовов нет. Изменения оставлены локально для отдельного ревью.
+
+### Проверка XLSX в отдельном PostgreSQL
+
+Зависимость добавлена через `uv add --no-sync 'openpyxl>=3.1,<4'`; в lock-файле
+openpyxl 3.1.5 и et-xmlfile 2.0.0. Перед запуском пересоберите образ: штатный
+Dockerfile устанавливает зависимости командой `uv sync --locked`.
+Следующие команды используют отдельный PostgreSQL без постоянного тома;
+существующие `intake` и `intake_test` не используются тестовыми фикстурами.
+Нужны сеть Compose, образ PostgreSQL и локальный кеш M4, как в CSV-проверке выше.
+
+```bash
+docker build -f docker/Dockerfile -t student-xlsx-check:local .
+docker run -d --name student-xlsx-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+
+run_xlsx() {
+  docker run --rm --network student-course-2026-09-20_default -i \
+    -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-xlsx-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 student-xlsx-check:local "$@"
+}
+run_xlsx uv run pytest tests/unit/test_xlsx_ingestion.py \
+  tests/integration/test_xlsx_ingestion.py tests/unit/test_csv_ingestion.py \
+  tests/integration/test_csv_ingestion.py tests/unit/test_markdown_ingestion.py \
+  tests/integration/test_markdown_ingestion.py -s
+run_xlsx make test
+run_xlsx make lint
+run_xlsx make typecheck
+git diff --check
+docker rm -f student-xlsx-test-db
+```
+
+Профильный тест загружает настоящую книгу через `python -m app.ingest` дважды,
+проверяет одну запись с прежним ID, quarantine, NULL scope/версию/даты и отсутствие
+записей `kb_chunks`. Печатает прочитанный из PostgreSQL `XLSX_NORMAL` и фактический
+`XLSX_REF` из штатного `chunk_document`. Проверяет ссылки на все четыре строки.
+Смешанная партия с верным SHA-256 читает корректную строку 2, затем отклоняет
+формулу B3: `loaded=1`, `failed=1`, `incomplete=true`, CLI exit 2. Частичного
+документа нет; следующий файл сохранён. Отдельно проверяется нечитаемый XLSX.
+
+Фактический результат: профильные проверки **64 passed**; `make test` —
+**201 passed, 1 skipped** (платный LLM-тест); `make lint`, `make typecheck`
+(47 файлов) и `git diff --check` прошли. В PostgreSQL раздел строки 2:
+
+```json
+{"heading":"SLA — строка 2","level":1,"text":"Тип заявки: Обычная\nРеакция: 1 час\nВыезд: 24 часа\nЭскалация при: сумма>15000"}
+```
+
+Штатная нарезка дала ссылку
+`{"section":"SLA — строка 2","section_index":0,"page":null,"start_char":0,"end_char":92}`.
+Все четыре пары содержатся в этом диапазоне целиком. Проверенные текст и хеш
+реальной книги сохраняются; повтор CLI сохраняет тот же ID и одну запись.
+Контрольные суммы data-only дампов существующих `intake` и `intake_test` до/после
+совпали (случайные маркеры `\restrict`/`\unrestrict` исключены из сравнения).
+Временный контейнер удалён. Схема БД, алгоритм M5.3 и учебные исходники не менялись.
 
 ## M5.3 — нарезка проверенного текста
 

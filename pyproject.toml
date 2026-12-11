@@ -18,6 +18,7 @@ dependencies = [
     "sentence-transformers>=3,<6",
     "pgvector>=0.3,<0.5",
     "httpx>=0.28",
+    "openpyxl>=3.1,<4",
 ]
 
 [dependency-groups]
@@ -64,7 +65,7 @@ ignore_missing_imports = true
 
 # tokenizers 0.22.2 has no py.typed marker; keep strict checking of our adapter.
 [[tool.mypy.overrides]]
-module = ["tokenizers", "pgvector.*"]
+module = ["tokenizers", "pgvector.*", "openpyxl.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
