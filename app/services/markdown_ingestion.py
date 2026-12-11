@@ -1,4 +1,4 @@
-"""M5.2: Markdown/FAQ CSV/XLSX/DOCX/PDF/JSON, manifest и транзакция на источник."""
+"""M5.2: Markdown/FAQ CSV/XLSX/DOCX/PDF/JSON/PNG, manifest и транзакция на источник."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.knowledge import KBDocument
 from app.services.pdf_ocr import OCRError, recognize_page
+from app.services.png_ocr import recognize_image, table_sections
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -347,6 +348,18 @@ def extract_pdf(raw: bytes, *, pdf_ocr: str = "off") -> tuple[str, list[dict[str
     return text, sections
 
 
+def extract_png(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise IngestionError("png_parse_error")
+    try:
+        tsv, version = recognize_image(raw)
+        sections = table_sections(tsv, version)
+    except OCRError as exc:
+        raise IngestionError(str(exc)) from exc
+    text = "\n\n".join(f"{s['heading']}\n{s['text']}" for s in sections)
+    return text, sections
+
+
 @dataclass(frozen=True)
 class _JSONNumber:
     # Constructed only by json.loads numeric hooks, after JSON grammar validation.
@@ -437,7 +450,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     path = (root / filename).resolve()
     if Path(filename).is_absolute() or not path.is_relative_to(root):
         raise IngestionError("path_outside_manifest_directory")
-    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx", ".pdf", ".json"}:
+    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx", ".pdf", ".json", ".png"}:
         raise IngestionError("unsupported_format")
     relative = path.relative_to(root).as_posix()
     matches = [item for item in entries if item.get("file") == relative]
@@ -505,6 +518,7 @@ def prepare_text(document: DocumentInput, pdf_ocr: str = "off") -> None:
         ".docx": extract_docx,
         ".pdf": extract_pdf,
         ".json": extract_json,
+        ".png": extract_png,
     }[path.suffix.lower()]
     content, sections = (
         extract_pdf(raw, pdf_ocr=pdf_ocr) if path.suffix.lower() == ".pdf" else parser(raw)
@@ -514,6 +528,13 @@ def prepare_text(document: DocumentInput, pdf_ocr: str = "off") -> None:
         document.admitted = False
         values["ingestion_reason"] = ";".join(
             filter(None, [values["ingestion_reason"], "ocr_quality_review_required"])
+        )
+    missing = [str(s["table_row"]) for s in sections if s.get("missing_price")]
+    if missing:
+        values["ingestion_reason"] = ";".join(
+            filter(
+                None, [values["ingestion_reason"], "ocr_missing_price: rows=" + ",".join(missing)]
+            )
         )
     values.update(content_hash=digest, text=content, sections=sections)
 

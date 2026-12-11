@@ -12,7 +12,8 @@ class OCRError(ValueError):
     pass
 
 
-def _run(args: list[str], page: int) -> str:
+def _run(args: list[str], page: int | None = None) -> str:
+    location = f"page={page}" if page is not None else "image=png"
     try:
         # Arguments are fixed by this module; paths are generated inside TemporaryDirectory.
         result = subprocess.run(  # noqa: S603
@@ -20,9 +21,9 @@ def _run(args: list[str], page: int) -> str:
         )
         return result.stdout.decode("utf-8")
     except subprocess.TimeoutExpired as exc:
-        raise OCRError(f"ocr_timeout: page={page}") from exc
+        raise OCRError(f"ocr_timeout: {location}") from exc
     except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
-        raise OCRError(f"ocr_process_error: page={page}") from exc
+        raise OCRError(f"ocr_process_error: {location}") from exc
 
 
 def recognize_page(raw: bytes, page: int) -> dict[str, object]:

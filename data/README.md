@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/PDF/JSON и явный PDF OCR можно загрузить в quarantine; PNG — следующий шаг |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/PDF/JSON/PNG можно загрузить в quarantine; OCR требует сверки |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -799,3 +799,111 @@ docker rm -f student-json-test-db
 `make lint`, `make typecheck` (48 файлов) и `git diff --check` прошли.
 Отдельный CLI-прогон и повтор дали один документ с прежним ID, семью разделами и
 нулём чанков. Временный PostgreSQL после проверок удалён.
+
+
+### PNG с двухколоночной таблицей
+
+`.png` загружается штатным `app.ingest` после проверки SHA-256 исходных байтов.
+PNG передаётся непосредственно Tesseract (`-l rus --psm 3 tsv`), без PDF-рендеринга.
+`--pdf-ocr` по-прежнему управляет только PDF; PNG распознаётся независимо от него.
+Переиспользуются ограниченный по времени запуск процесса (60 секунд), получение
+версии движка и очистка временного каталога. Новых зависимостей нет.
+
+Контракт этого шага: одна строка заглавия, строка двух заголовков колонок, затем
+строки «услуга — числовая цена». Слова группируются по составному TSV-идентификатору
+(page/block/paragraph/line), строки сортируются по вертикальным координатам,
+слова — по горизонтальным. Наибольший однозначный промежуток в заголовке разделяет названия колонок.
+Ячейка цены определяется по левым границам слов возле ценового заголовка; допуск
+масштабируется по высоте его символов. Границы слов проверяются внутри той же строки.
+Середина промежутка между заголовками не используется для разрезания названия услуги:
+длинное слово слева остаётся целым. Число внутри области услуги не становится ценой
+только потому, что оно последнее. Вторжение слова в область пустой цены и неоднозначная
+вертикальная привязка отклоняются, а не исправляются догадкой.
+Пересечения строк/слов, неоднозначное разделение, цена без услуги или нечисловая
+непустая цена дают `png_table_structure_error`. Многострочные ячейки, несколько
+таблиц и произвольная компоновка не входят в этот контракт.
+Названия услуг, цены, число строк и фиксированные координаты не зашиты в парсер.
+SQL-прайс не используется и не изменяется.
+
+Цена берётся только из той же строки TSV, что и услуга. Если её нет, сохраняются
+`missing_price=true` и текст `[не распознано]`; reason отчёта содержит
+`ocr_missing_price: rows=N,...`. Это успешно сохранённый непроверенный документ,
+поэтому само отсутствие ячейки не делает партию incomplete. Неоднозначная геометрия
+отклоняет файл целиком; следующий файл партии загружается, CLI возвращает 2.
+Пустой OCR даёт `ocr_no_text: image=png`, тайм-аут — `ocr_timeout: image=png`,
+ошибка процесса — `ocr_process_error: image=png`. Неверная PNG-сигнатура даёт
+`png_parse_error`; повреждённое содержимое с PNG-сигнатурой выявляет Tesseract.
+Неверный manifest-хеш отклоняется раньше любого OCR.
+
+Сохраняется один документ: section заглавия/колонок (level=1), затем section каждой
+услуги (level=2). `table_row` учитывает строку заголовков как 1, строки данных идут
+с 2. Сохраняются сырой текст и заголовки, OCR-движок, фактическая версия, язык, PSM,
+координаты строк и `quality_review_required=true`. Для PNG нет page и render_dpi.
+Автоматический импорт не ставит отметки о ручной сверке. Даже published/scope=all
+не снимает quarantine и admitted=false; прежний барьер индексатора срабатывает
+до chunk_document и embeddings. При ingestion kb_chunks не создаются.
+
+Реальный tarify_tablica.png, Tesseract 5.3.0: заглавие «Тарифы (выдержка)»,
+12 услуг и все цены распознаны правильно. Заголовок **«Цена ₽» распознан как
+«Цена Р»** — это расхождение сохраняется, не исправляется автоматически.
+Контрольные пары: «Замена смесителя» → 2500; «Устранение течи» → 1800.
+Срезы фактических section_refs из сохранённого документа содержат название и
+цену вместе. Число чанков и числовые смещения в тесте не фиксируются.
+
+Отдельный controlled-тест удаляет только слово 2500 из реального TSV. Получается
+«Замена смесителя — [не распознано]», «Устранение течи — 1800»; остальные пары
+не меняются. Это искусственная проверка привязки, не ошибка реального Tesseract.
+Проверяются также изменённые названия/цены/число строк и масштаб координат.
+
+Воспроизведение из корня проекта (сеть и кэш M5.3 — как выше). Создавать только
+отдельный временный PostgreSQL: тестовые фикстуры очищают его intake_test.
+
+```bash
+docker build -f docker/Dockerfile -t student-png-check:local .
+docker run -d --name student-png-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+until docker exec student-png-test-db pg_isready -U intake -d intake_test; do sleep 1; done
+
+run_png() {
+  docker run --rm --network student-course-2026-09-20_default -i \
+    -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-png-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e APP_ENV=local -e JWT_TTL_MIN=60 -e LOG_LEVEL=WARNING \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 student-png-check:local "$@"
+}
+
+run_png uv run pytest tests/unit/test_png_ingestion.py tests/integration/test_png_ingestion.py \
+  tests/unit/test_pdf_ocr.py tests/integration/test_pdf_ocr.py -s
+run_png make test
+run_png make lint
+run_png make typecheck
+git diff --check
+# Фикстура тестов удаляет схему: восстановить перед ручным CLI.
+run_png uv run alembic upgrade head
+run_png python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/tarify_tablica.png
+# Повторить ту же команду для проверки ID.
+run_png tesseract data/course_pack/fixtures/legacy_formats/tarify_tablica.png stdout -l rus --psm 3 tsv
+docker exec student-png-test-db psql -U intake -d intake_test \
+  -c 'SELECT id,status,access_scope,jsonb_array_length(sections) FROM kb_documents;'
+docker rm -f student-png-test-db
+```
+
+После исправления P2 длинных названий: профильные PNG-тесты — 23 passed;
+полный `make test` — 299 passed, 1 skipped,
+2 предупреждения существующих тестов embeddings/JWT. `make lint`, `make typecheck`
+(49 файлов), контейнерная сборка и `git diff --check` прошли. Отдельный CLI-прогон
+и повтор сохранили один ID, 13 sections (заглавие/колонки и 12 строк), ноль чанков.
+Временный PostgreSQL после проверки удалён; перед воспроизведением создать его заново.
