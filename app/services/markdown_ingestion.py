@@ -1,4 +1,4 @@
-"""M5.2: Markdown/FAQ CSV/XLSX/DOCX/PDF, manifest и транзакция на источник."""
+"""M5.2: Markdown/FAQ CSV/XLSX/DOCX/PDF/JSON, manifest и транзакция на источник."""
 
 from __future__ import annotations
 
@@ -347,6 +347,74 @@ def extract_pdf(raw: bytes, *, pdf_ocr: str = "off") -> tuple[str, list[dict[str
     return text, sections
 
 
+@dataclass(frozen=True)
+class _JSONNumber:
+    # Constructed only by json.loads numeric hooks, after JSON grammar validation.
+    token: str
+
+
+def _render_json_value(value: Any) -> str:
+    if isinstance(value, _JSONNumber):
+        return value.token
+    if isinstance(value, list):
+        return "[" + ", ".join(_render_json_value(item) for item in value) + "]"
+    if isinstance(value, dict):
+        return (
+            "{"
+            + ", ".join(
+                json.dumps(key, ensure_ascii=False) + ": " + _render_json_value(item)
+                for key, item in value.items()
+            )
+            + "}"
+        )
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
+def extract_json(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    """KB objects only; strictness here does not change manifests or SQL reference imports."""
+
+    def object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise IngestionError("json_duplicate_key")
+            result[key] = value
+        return result
+
+    def reject_constant(value: str) -> Any:
+        raise ValueError("nonstandard_json_constant")
+
+    try:
+        data = json.loads(
+            raw,
+            object_pairs_hook=object_pairs,
+            parse_constant=reject_constant,
+            parse_int=_JSONNumber,
+            parse_float=_JSONNumber,
+        )
+        if not isinstance(data, dict) or not data:
+            raise IngestionError("json_nonempty_object_required")
+        sections: list[dict[str, object]] = [
+            {
+                "heading": key,
+                "level": 1,
+                "text": _render_json_value(value),
+            }
+            for key, value in data.items()
+        ]
+        text = "\n\n".join(
+            "\n".join(str(v) for v in (s["heading"], s["text"]) if v) for s in sections
+        )
+        text.encode("utf-8")
+        if "\x00" in text:
+            raise IngestionError("json_invalid_text")
+        return text, sections
+    except IngestionError:
+        raise
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise IngestionError("json_parse_error") from exc
+
+
 def read_manifest(path: Path) -> list[dict[str, Any]]:
     try:
         entries = json.loads(path.read_bytes())
@@ -369,7 +437,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     path = (root / filename).resolve()
     if Path(filename).is_absolute() or not path.is_relative_to(root):
         raise IngestionError("path_outside_manifest_directory")
-    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx", ".pdf"}:
+    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx", ".pdf", ".json"}:
         raise IngestionError("unsupported_format")
     relative = path.relative_to(root).as_posix()
     matches = [item for item in entries if item.get("file") == relative]
@@ -436,6 +504,7 @@ def prepare_text(document: DocumentInput, pdf_ocr: str = "off") -> None:
         ".xlsx": extract_xlsx,
         ".docx": extract_docx,
         ".pdf": extract_pdf,
+        ".json": extract_json,
     }[path.suffix.lower()]
     content, sections = (
         extract_pdf(raw, pdf_ocr=pdf_ocr) if path.suffix.lower() == ".pdf" else parser(raw)

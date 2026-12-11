@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/PDF и явный PDF OCR можно загрузить в quarantine; PNG и JSON — следующие шаги |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX/PDF/JSON и явный PDF OCR можно загрузить в quarantine; PNG — следующий шаг |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -678,3 +678,124 @@ Markdown/CSV/XLSX/DOCX/PDF и индекса — 118 passed. Полный `make 
 `make lint`, `make typecheck` (48 файлов) и `git diff --check` прошли.
 Образ собран с `uv sync --locked`. После проверки временный PostgreSQL удалён;
 для повторения команд его нужно создать заново по инструкции выше.
+
+
+### JSON-документы KB и R-C8
+
+`app.ingest` принимает `.json` как документ базы знаний. Проверка SHA-256 исходных
+байтов выполняется до `extract_json`. Поддерживается непустой объект верхнего уровня:
+каждый ключ в исходном порядке даёт section (`heading` — ключ, `level=1`, `text` —
+JSON-представление значения с `ensure_ascii=False`). Страница неизвестна. Массивы,
+типы значений и вложенные пары сохраняются; значения полей API в парсере не зашиты.
+Числовые токены сохраняются в исходной записи без преобразования в float, в том числе
+в массивах и вложенных объектах: `1e-400`, `9007199254740993.0`, `1e400` остаются
+JSON-числами без кавычек. Строка `"1e-400"` остаётся строкой с кавычками.
+Сохраняются также знак нуля, регистр экспоненты и завершающие нули числового токена.
+Регрессии независимо сравнивают исходную и сохранённую структуры через Decimal.
+Полный текст собирается по контракту M5.3: heading и text через перевод строки,
+разделы через пустую строку. Пустой heading не добавляет отдельный перевод строки.
+
+Причины отказа:
+- `json_parse_error` — ошибки декодирования/синтаксиса, явные NaN/Infinity,
+  непредставимый Unicode; корректные числа с большой экспонентой допускаются;
+- `json_nonempty_object_required` — пустой объект или другой корневой тип;
+- `json_duplicate_key` — повторный ключ, включая вложенные объекты;
+- `json_invalid_text` — NUL в заголовке, непригодный для текстового поля PostgreSQL.
+
+Эти правила локальны для KB-парсера. JSON-манифест по-прежнему читается `read_manifest`,
+SQL-справочники — через `app.seed`/`reference_import`, HTTP API не меняется.
+Новые Python- или системные зависимости не нужны.
+
+Настоящий `legacy_formats/api_priema.json` сохраняется одним документом с разделами
+endpoint, method, required, optional, auth, errors, note. Хеш исходных байтов:
+`5c0fa360708f05f5d08c043a26bc55fb5dca6245f60ecb17e7a154a4f3c6a767`.
+Статус quarantine, admitted=false; scope, версия и даты неизвестны (NULL).
+Повтор сохраняет прежний ID и одну запись; импорт не создаёт kb_chunks.
+Это описание API в KB, а не изменение действующего контракта API M1.
+
+Проверка M5.3 читает сохранённый документ из PostgreSQL. В одном чанке находятся
+endpoint `/requests`, method `POST` и весь required. Срезы фактических section_refs:
+
+```text
+required
+
+["service", "address", "phone"]
+```
+
+```text
+errors
+
+{"422": "missing required", "401": "no key"}
+```
+
+Optional остаётся отдельным разделом с `["preferred_time", "comment"]`.
+Тесты используют возвращённые границы ссылок; число токенов, смещения и число чанков
+не фиксируют. Ограничение M5.3 на слишком длинное неделимое значение сохраняется.
+
+R-C8 проверяется отдельно по `fixtures/ingestion_failure.json`. В пустой тестовой БД
+партия содержит сначала указанный в fixture корректный api_priema.json с верным хешем,
+потом legacy_formats/faq.md из того же manifest. Только в тесте обёртка extract_json
+вызывает настоящий парсер на точных исходных байтах, затем поднимает IngestionError
+с причиной из fixture; проверяется ровно один вызов. Вызывается app.ingest.run
+внутри pytest, проверяются stdout и возвращённый код. Специальной ветки для учебного
+имени файла в рабочем загрузчике нет.
+
+Результат R-C8: JSON — controlled_loader_error, FAQ — loaded/quarantine;
+loaded=1, failed=1, incomplete=true, exit 2. В БД только FAQ, без частичного JSON
+и без чанков. Обычная синтаксическая ошибка проверяется отдельным CLI-процессом
+без подмены на байтах `{"endpoint":` с верным хешем, затем корректном JSON:
+json_parse_error, следующий файл загружен, exit 2. При неверном хеше этих же байтов
+получается content_hash_mismatch и JSON-парсер не вызывается.
+
+Воспроизведение из корня проекта (сеть Docker и кэш модели — как выше).
+Используется отдельный PostgreSQL без постоянного тома; существующие intake/intake_test
+не очищаются. Тестовые фикстуры требуют имя БД intake_test именно внутри временного
+контейнера. После завершения контейнер удаляется, перед повтором создаётся заново.
+
+```bash
+docker build -f docker/Dockerfile -t student-json-check:local .
+docker run -d --name student-json-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+until docker exec student-json-test-db pg_isready -U intake -d intake_test; do sleep 1; done
+
+run_json() {
+  docker run --rm --network student-course-2026-09-20_default -i \
+    -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-json-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e APP_ENV=local -e JWT_TTL_MIN=60 -e LOG_LEVEL=WARNING \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 student-json-check:local "$@"
+}
+
+run_json uv run pytest tests/unit/test_json_ingestion.py tests/integration/test_json_ingestion.py -s
+run_json make test
+run_json make lint
+run_json make typecheck
+git diff --check
+
+# После тестов схема удалена фикстурой; восстановить перед ручным CLI.
+run_json uv run alembic upgrade head
+run_json python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/api_priema.json
+# Повторить ту же команду для проверки ID.
+docker exec student-json-test-db psql -U intake -d intake_test \
+  -c 'SELECT id,status,access_scope,version,valid_from,valid_to,sections FROM kb_documents;'
+docker rm -f student-json-test-db
+```
+
+После исправления P2: профильные JSON/M5.3/R-C8 — 32 passed; полный `make test` —
+276 passed, 1 skipped (live LLM), 2 предупреждения существующих тестов embeddings/JWT.
+`make lint`, `make typecheck` (48 файлов) и `git diff --check` прошли.
+Отдельный CLI-прогон и повтор дали один документ с прежним ID, семью разделами и
+нулём чанков. Временный PostgreSQL после проверок удалён.

@@ -1,4 +1,4 @@
-"""CLI M5.2: Markdown/CSV/XLSX/DOCX/PDF; optional Russian PDF OCR."""
+"""CLI M5.2: Markdown/CSV/XLSX/DOCX/PDF/JSON; optional Russian PDF OCR."""
 
 from __future__ import annotations
 
