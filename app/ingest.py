@@ -1,4 +1,4 @@
-"""CLI M5.2: load Markdown, FAQ CSV or XLSX with --manifest PATH --file RELATIVE_PATH."""
+"""CLI M5.2: load Markdown, FAQ CSV, XLSX or DOCX with --manifest PATH --file RELATIVE_PATH."""
 
 from __future__ import annotations
 

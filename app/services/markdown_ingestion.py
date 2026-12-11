@@ -1,4 +1,4 @@
-"""M5.2: Markdown/FAQ CSV/XLSX, допуск из manifest, транзакция на источник."""
+"""M5.2: Markdown/FAQ CSV/XLSX/DOCX, manifest и транзакция на источник."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from docx import Document
+from docx.text.paragraph import Paragraph
 from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy import text as sql_text
@@ -244,6 +246,71 @@ def extract_xlsx(raw: bytes) -> tuple[str, list[dict[str, object]]]:
     return text, sections
 
 
+def extract_docx(raw: bytes) -> tuple[str, list[dict[str, object]]]:
+    """Main-body paragraphs and simple tables in document order; no page guesses."""
+    sections: list[dict[str, object]] = []
+    paragraph_number = table_number = 0
+    try:
+        document = Document(io.BytesIO(raw))
+        for block in document.iter_inner_content():
+            if isinstance(block, Paragraph):
+                paragraph_number += 1
+                if not block.text.strip():
+                    continue
+                is_title = block.style is not None and block.style.name == "Title"
+                sections.append(
+                    {
+                        "heading": block.text if is_title else f"Абзац {paragraph_number}",
+                        "level": 1 if is_title else 2,
+                        "text": "" if is_title else block.text,
+                    }
+                )
+            else:
+                table_number += 1
+                rows = list(block.rows)
+                if not rows:
+                    raise IngestionError("docx_invalid_table")
+                # This step supports rectangular, unmerged tables only. Do not silently
+                # flatten nested tables or invent column associations for merged cells.
+                for row in rows:
+                    if row.grid_cols_before or row.grid_cols_after:
+                        raise IngestionError("docx_unsupported_table")
+                    for cell in row.cells:
+                        if cell.tables or cell._tc.grid_span != 1 or cell._tc.vMerge is not None:
+                            raise IngestionError("docx_unsupported_table")
+                headers = [cell.text for cell in rows[0].cells]
+                if not headers or any(not h.strip() for h in headers):
+                    raise IngestionError("docx_invalid_header")
+                if len(set(headers)) != len(headers):
+                    raise IngestionError("docx_duplicate_header")
+                for row_number, row in enumerate(rows[1:], 2):
+                    values = [cell.text for cell in row.cells]
+                    if len(values) != len(headers):
+                        raise IngestionError("docx_field_count")
+                    if not any(value.strip() for value in values):
+                        continue
+                    sections.append(
+                        {
+                            "heading": f"Таблица {table_number} — строка {row_number}",
+                            "level": 2,
+                            "text": "\n".join(
+                                f"{header}: {value}"
+                                for header, value in zip(headers, values, strict=True)
+                            ),
+                        }
+                    )
+    except IngestionError:
+        raise
+    except Exception as exc:
+        raise IngestionError("docx_parse_error") from exc
+    if not sections:
+        raise IngestionError("docx_empty_data")
+    text = "\n\n".join(
+        "\n".join(str(value) for value in (s["heading"], s["text"]) if value) for s in sections
+    )
+    return text, sections
+
+
 def read_manifest(path: Path) -> list[dict[str, Any]]:
     try:
         entries = json.loads(path.read_bytes())
@@ -266,7 +333,7 @@ def prepare_metadata(manifest: Path, filename: str, entries: list[dict[str, Any]
     path = (root / filename).resolve()
     if Path(filename).is_absolute() or not path.is_relative_to(root):
         raise IngestionError("path_outside_manifest_directory")
-    if path.suffix.lower() not in {".md", ".csv", ".xlsx"}:
+    if path.suffix.lower() not in {".md", ".csv", ".xlsx", ".docx"}:
         raise IngestionError("unsupported_format")
     relative = path.relative_to(root).as_posix()
     matches = [item for item in entries if item.get("file") == relative]
@@ -327,9 +394,12 @@ def prepare_text(document: DocumentInput) -> None:
     digest = hashlib.sha256(raw).hexdigest()
     if values["content_hash"] is not None and values["content_hash"] != digest:
         raise IngestionError("content_hash_mismatch")
-    parser = {".md": extract_markdown, ".csv": extract_csv, ".xlsx": extract_xlsx}[
-        path.suffix.lower()
-    ]
+    parser = {
+        ".md": extract_markdown,
+        ".csv": extract_csv,
+        ".xlsx": extract_xlsx,
+        ".docx": extract_docx,
+    }[path.suffix.lower()]
     content, sections = parser(raw)
     values.update(content_hash=digest, text=content, sections=sections)
 

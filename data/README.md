@@ -29,7 +29,7 @@ security-входы — часть заданий. Manifest, scopes, верси�
 | `reference/price.json` | SQL `price`: код, категория, название, точная цена, единица, active, версия | `code` |
 | `reference/zones.json` | SQL `service_zones`: район, active, примечание, версия | нормализованный `district` |
 | `kb/*.md` и `kb/manifest.json` | Будущая KB: FAQ, условия, регламенты, договоры; права и сроки из manifest | источник и версия |
-| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX можно явно загрузить в quarantine; остальные форматы — следующие шаги |
+| `fixtures/legacy_formats/` | Изолированные материалы загрузчиков M5.2 | Markdown/FAQ CSV/XLSX/DOCX можно явно загрузить в quarantine; остальные форматы — следующие шаги |
 | `reference/slots.json` | Доступность слотов для M6.8 | вне M5.1 |
 | `fixtures/dirty_imports.json`, `expected/`, `scenarios.jsonl` | Только тестовые дефекты и эталоны | не рабочие справочники |
 
@@ -94,7 +94,7 @@ exit 1 — ошибка файла/БД, транзакция не опубли�
 manifest. Сидинг читает только три указанных JSON напрямую: это позволяет
 проверять новые партии и обновления без изменения учебного пакета и его эталонов.
 
-## M5.2 — текстовая загрузка Markdown, FAQ CSV и XLSX
+## M5.2 — текстовая загрузка Markdown, FAQ CSV, XLSX и DOCX
 
 После миграции `0003` загрузчик сохраняет извлечённый текст и упорядоченные разделы
 в `kb_documents.text/sections`. Раздел содержит `heading`, `level`, `text` и связан
@@ -171,7 +171,7 @@ XLSX читается openpyxl из уже проверенных исходны
 Из корня проекта с функцией `run_source`, определённой выше:
 
 ```bash
-dc build app # Установить зависимости из текущего uv.lock, включая openpyxl.
+dc build app # Установить зависимости из текущего uv.lock, включая openpyxl и python-docx.
 run_source uv run alembic upgrade head
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/kb/manifest.json --file faq-1.md
@@ -184,6 +184,9 @@ run_source uv run python -m app.ingest \
 run_source uv run python -m app.ingest \
   --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
   --file legacy_formats/reglament_SLA.xlsx
+run_source uv run python -m app.ingest \
+  --manifest data/course_pack/fixtures/legacy_formats_manifest.json \
+  --file legacy_formats/zony_i_pravila.docx
 ```
 
 `--file` можно повторить для партии; пути считаются относительно manifest.
@@ -333,6 +336,101 @@ docker rm -f student-xlsx-test-db
 Контрольные суммы data-only дампов существующих `intake` и `intake_test` до/после
 совпали (случайные маркеры `\restrict`/`\unrestrict` исключены из сравнения).
 Временный контейнер удалён. Схема БД, алгоритм M5.3 и учебные исходники не менялись.
+
+### DOCX: основное тело, абзацы и простые таблицы
+
+`python-docx` читает уже проверенные байты через `Document(BytesIO(raw))`.
+`iter_inner_content()` сохраняет порядок абзацев и таблиц. Один файл даёт один
+документ; у настоящего `zony_i_pravila.docx` семь sections: заглавие стиля `Title`
+с `level=1` и пустым text, три абзаца и три строки данных таблицы с `level=2`.
+Заглавие входит в нумерацию абзацев. Таблицы нумеруются отдельно, их первая строка
+задаёт названия колонок и входит в нумерацию строк. Пустые абзацы и строки данных
+пропускаются без перенумерации остальных. Структурные heading — `Абзац 3` и
+`Таблица 1 — строка 4`; номер страницы неизвестен. Исходные текст и заглавие
+не пересказываются. Ячейки сопоставляются по позиции, пустая ячейка не сдвигает
+следующие значения. Текст документа собирается по общему контракту sections.
+
+Объём этого шага — основное тело и прямоугольные таблицы без объединений.
+Вложенные/объединённые таблицы и строки с пропущенными крайними колонками
+отклоняются как `docx_unsupported_table`; пустые или повторяющиеся заголовки
+отклоняются явно. Колонтитулы, примечания, исправления Word и текстовые поля
+не входят в контракт извлечения. PDF и OCR — следующие этапы.
+Ошибки открытия пакета, XML и чтения блоков дают `docx_parse_error`.
+Результат не сохраняется до завершения разбора всего документа.
+
+### Проверка DOCX в отдельном PostgreSQL
+
+Зависимость добавлена через `uv add --no-sync 'python-docx>=1.2,<2'`;
+lock фиксирует python-docx 1.2.0 и lxml 6.2.1. Сборка использует штатный
+`uv sync --locked`. Нужны сеть Compose, образ PostgreSQL и локальный кеш M4,
+как для XLSX выше. БД ниже находится в отдельном временном контейнере.
+
+```bash
+docker build -f docker/Dockerfile -t student-docx-check:local .
+docker run -d --name student-docx-test-db \
+  --network student-course-2026-09-20_default --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake -e POSTGRES_DB=intake_test \
+  student-course-2026-09-20-postgres:latest
+
+run_docx() {
+  docker run --rm --network student-course-2026-09-20_default -i \
+    -v "$PWD:/workspace:ro" -w /workspace \
+    -v /tmp/student-course-m53-hf:/hf -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+    -e DATABASE_URL=postgresql+asyncpg://intake:intake@student-docx-test-db:5432/intake_test \
+    -e REDIS_URL=redis://redis:6379/1 -e API_KEYS=test-key \
+    -e JWT_SECRET=test-secret-test-secret-test-secret-32 \
+    -e DB_POOL_SIZE=5 -e DB_MAX_OVERFLOW=10 \
+    -e UV_PROJECT_ENVIRONMENT=/app/.venv -e UV_NO_SYNC=1 \
+    -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_ADDOPTS='-p no:cacheprovider' \
+    -e RUFF_CACHE_DIR=/tmp/ruff -e MYPY_CACHE_DIR=/tmp/mypy \
+    -e LLM_API_KEY=review-placeholder -e LLM_MODEL=review-model \
+    -e LLM_BASE_URL=https://provider.invalid/v1 \
+    -e RUN_LLM_LIVE=0 -e RUN_EMBEDDING_LIVE=1 student-docx-check:local "$@"
+}
+run_docx uv run pytest tests/unit/test_docx_ingestion.py \
+  tests/integration/test_docx_ingestion.py tests/unit/test_markdown_ingestion.py \
+  tests/integration/test_markdown_ingestion.py tests/unit/test_csv_ingestion.py \
+  tests/integration/test_csv_ingestion.py tests/unit/test_xlsx_ingestion.py \
+  tests/integration/test_xlsx_ingestion.py -s
+run_docx make test
+run_docx make lint
+run_docx make typecheck
+git diff --check
+docker rm -f student-docx-test-db
+```
+
+Тест настоящего файла дважды вызывает штатный CLI и читает запись PostgreSQL:
+quarantine, admitted=false, NULL scope/версия/даты, прежний ID, одна запись и
+отсутствие `kb_chunks`. Затем `chunk_document` получает сохранённые text/sections.
+Тест печатает `DOCX_SECTION` и `DOCX_REF` для абзаца с Колпино и планового ТО;
+проверяет полный текст по фактическим границам ссылок, без фиксированных смещений.
+Смешанная партия использует DOCX с испорченным `word/document.xml` и верным SHA-256,
+затем корректный DOCX: ожидаются `docx_parse_error`, отсутствие частичной записи,
+`loaded=1`, `failed=1`, `incomplete=true`, CLI exit 2.
+
+Фактические контрольные sections, прочитанные из PostgreSQL:
+
+```json
+{"heading":"Абзац 3","level":2,"text":"Пригороды не обслуживаются: Пушкин, Колпино, Кронштадт, Петергоф, Сестрорецк, Всеволожск."}
+{"heading":"Таблица 1 — строка 4","level":2,"text":"Тип: Плановое ТО\nСрок: по записи"}
+```
+
+Штатная M5.3 вернула ссылки:
+
+```json
+{"section":"Зоны обслуживания и правила выезда / Абзац 3","section_index":2,"page":null,"start_char":0,"end_char":133}
+{"section":"Зоны обслуживания и правила выезда / Таблица 1 — строка 4","section_index":6,"page":null,"start_char":179,"end_char":268}
+```
+
+Это наблюдённые границы для текущей конфигурации, не фиксированные условия теста.
+В каждом диапазоне соответствующий контрольный текст содержится целиком.
+
+Проверки в контейнере с обновлённым lock-файлом: профильный набор **75 passed**;
+`make test` — **212 passed, 1 skipped** (платный LLM-тест). `make lint`,
+`make typecheck` (47 файлов) и `git diff --check` прошли. Data-only дампы
+существующих `intake` и `intake_test` до/после совпали после исключения случайных
+маркеров `\restrict`/`\unrestrict`. Временный PostgreSQL удалён.
+Схема БД, алгоритм M5.3 и учебные исходники не менялись.
 
 ## M5.3 — нарезка проверенного текста
 
