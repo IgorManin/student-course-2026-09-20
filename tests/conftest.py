@@ -65,7 +65,8 @@ async def _clean_db(_schema: None) -> AsyncIterator[None]:
     async with engine.begin() as conn:
         await conn.execute(
             sa.text(
-                "TRUNCATE TABLE requests, clients, price, service_zones, kb_chunks, kb_documents"
+                "TRUNCATE TABLE llm_calls, requests, clients, price, "
+                "service_zones, kb_chunks, kb_documents"
             )
         )
         await conn.execute(sa.text("ALTER SEQUENCE request_seq RESTART WITH 1"))

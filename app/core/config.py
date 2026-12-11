@@ -6,10 +6,11 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +36,23 @@ class Settings(BaseSettings):
     )
     db_pool_size: int = Field(default=5, alias="DB_POOL_SIZE", ge=1)
     db_max_overflow: int = Field(default=10, alias="DB_MAX_OVERFLOW", ge=0)
+
+    # Optional for the intake backend; required lazily when generation is requested.
+    llm_provider: Literal["openai"] | None = Field(default=None, alias="LLM_PROVIDER")
+    llm_model: str | None = Field(default=None, alias="LLM_MODEL")
+    llm_api_key: SecretStr | None = Field(default=None, alias="LLM_API_KEY")
+    llm_base_url: str = Field(default="https://api.openai.com/v1", alias="LLM_BASE_URL")
+    llm_timeout: float = Field(default=30, alias="LLM_TIMEOUT", gt=0)
+    llm_max_tokens: int = Field(default=1200, alias="LLM_MAX_TOKENS", gt=0)
+    # Exact provider-returned model -> USD per million tokens, no guessed tariffs.
+    llm_prices: dict[str, dict[str, Decimal]] = Field(default_factory=dict, alias="LLM_PRICES")
+
+    @field_validator("llm_prices")
+    @classmethod
+    def _valid_prices(cls, value: dict[str, dict[str, Decimal]]) -> dict[str, dict[str, Decimal]]:
+        if any(not p.is_finite() or p < 0 for tariff in value.values() for p in tariff.values()):
+            raise ValueError("LLM prices must be finite and nonnegative")
+        return value
 
     @field_validator("api_keys_raw")
     @classmethod

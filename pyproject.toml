@@ -17,6 +17,7 @@ dependencies = [
     "torch>=2.6,<3",
     "sentence-transformers>=3,<6",
     "pgvector>=0.3,<0.5",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
@@ -26,7 +27,6 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
 ]
 
 # Приложение, не библиотека: не требуется build-backend, не пакуется.

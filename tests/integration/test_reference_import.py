@@ -233,10 +233,11 @@ def test_upgrade_and_downgrade_preserve_existing_request(_schema: None) -> None:
         command.upgrade(cfg, "head")
         after = asyncio.run(
             sql("""SELECT to_jsonb(r) - ARRAY[
-            'validation_outcome','validation_reason','validation_sources']
+            'validation_outcome','validation_reason','validation_sources','cost_total']
             FROM requests r WHERE id='LEGACY-M5'""")
         )
         assert before == after
+        assert asyncio.run(sql("SELECT cost_total FROM requests WHERE id='LEGACY-M5'")) == [0]
         assert asyncio.run(
             sql("""SELECT validation_outcome IS NULL AND
             validation_reason IS NULL AND validation_sources IS NULL
