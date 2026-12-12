@@ -65,10 +65,14 @@ async def _clean_db(_schema: None) -> AsyncIterator[None]:
     async with engine.begin() as conn:
         await conn.execute(
             sa.text(
-                "TRUNCATE TABLE llm_calls, requests, clients, price, "
+                "TRUNCATE TABLE actions, tickets, messages, workflow_events, "
+                "llm_calls, requests, clients, price, "
                 "service_zones, kb_chunks, kb_documents"
             )
         )
+        for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
+            if await conn.scalar(sa.text("SELECT to_regclass(:name)"), {"name": table}):
+                await conn.execute(sa.text(f"TRUNCATE TABLE {table}"))
         await conn.execute(sa.text("ALTER SEQUENCE request_seq RESTART WITH 1"))
     await engine.dispose()
     await dispose_engine()

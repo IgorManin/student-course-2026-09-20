@@ -31,6 +31,8 @@ class Request(Base):
     client_contact: Mapped[str | None] = mapped_column(String(255), nullable=True)
     client_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     attachment_ref: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    route_decision: Mapped[str | None] = mapped_column(Text)
+    route_reason: Mapped[str | None] = mapped_column(Text)
     validation_outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
     validation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     validation_sources: Mapped[list[dict[str, object]] | None] = mapped_column(

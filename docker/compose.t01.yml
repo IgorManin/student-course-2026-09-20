@@ -1,0 +1,44 @@
+# Isolated, disposable T01 demonstration. No existing application volumes or ports.
+services:
+  postgres:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.postgres
+    environment:
+      POSTGRES_USER: intake
+      POSTGRES_PASSWORD: intake
+      POSTGRES_DB: intake_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U intake -d intake_test]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  runner:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    env_file: ../.env
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+asyncpg://intake:intake@postgres:5432/intake_test
+      REDIS_URL: redis://unused:6379/0
+      API_KEYS: t01-local-demo
+      JWT_SECRET: t01-local-demo-not-for-production
+      JWT_TTL_MIN: "60"
+      LOG_LEVEL: WARNING
+      DB_POOL_SIZE: "5"
+      DB_MAX_OVERFLOW: "10"
+      UV_PROJECT_ENVIRONMENT: /app/.venv
+      UV_NO_SYNC: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTEST_ADDOPTS: "-p no:cacheprovider"
+      RUFF_CACHE_DIR: /tmp/ruff
+      MYPY_CACHE_DIR: /tmp/mypy
+    volumes:
+      - ..:/workspace:ro
+    working_dir: /workspace
+    depends_on:
+      postgres:
+        condition: service_healthy

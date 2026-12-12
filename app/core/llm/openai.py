@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, SecretStr
 
-from app.core.llm.base import LLMError, LLMResult
+from app.core.llm.base import LLMError, LLMResult, tool_function
 
 
 class OpenAIClient:
@@ -50,9 +50,8 @@ class OpenAIClient:
         stream: bool = False,
     ) -> LLMResult:
         chosen = model or self.model
-        # Only text and structured output are needed by M5.8. Reject unsupported modes
-        # explicitly rather than silently ignoring the stable M2 parameters.
-        if stream or tools is not None:
+        # Structured extraction and read-only tool selection are separate modes.
+        if stream or (tools is not None and (not tools or schema is not None)):
             raise LLMError("unsupported", attempted=False, model=chosen)
         payload: dict[str, Any] = {
             "model": chosen,
@@ -69,6 +68,9 @@ class OpenAIClient:
                     "schema": schema.model_json_schema(),
                 },
             }
+        if tools is not None:
+            payload["tools"] = tools
+            payload["parallel_tool_calls"] = False
         started = time.monotonic()
         result: LLMResult | None = None
         try:
@@ -97,6 +99,14 @@ class OpenAIClient:
                 raw=raw,
             )
             choice = raw["choices"][0]
+            if choice.get("finish_reason") == "tool_calls" and tools is not None:
+                calls = choice["message"].get("tool_calls")
+                if not isinstance(calls, list) or not calls:
+                    raise ValueError("missing_tool_calls")
+                for proposal in calls:
+                    tool_function(proposal)
+                result.tool_calls = calls
+                return result
             if choice.get("finish_reason") != "stop" or choice["message"].get("refusal"):
                 raise LLMError("invalid_output", result=result, model=chosen)
             content = choice["message"]["content"]

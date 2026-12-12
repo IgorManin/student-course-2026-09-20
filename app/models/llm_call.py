@@ -16,6 +16,7 @@ class LLMCall(Base):
     request_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey("requests.id"), index=True
     )
+    run_id: Mapped[UUID | None] = mapped_column(Uuid)
     step: Mapped[str] = mapped_column(String(64))
     attempt: Mapped[int] = mapped_column(Integer)
     model: Mapped[str] = mapped_column(String(255))

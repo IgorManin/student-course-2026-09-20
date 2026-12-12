@@ -1,0 +1,60 @@
+"""Durable event, dialogue and local action journal for the first M6 path."""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, Uuid, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class Event(Base):
+    __tablename__ = "workflow_events"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"), unique=True)
+    run_id: Mapped[UUID] = mapped_column(Uuid, default=uuid4, unique=True)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"))
+    direction: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(32))
+    idem_key: Mapped[str] = mapped_column(String(255), unique=True)
+    text: Mapped[str] = mapped_column(String)
+
+
+class Action(Base):
+    __tablename__ = "actions"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"))
+    run_id: Mapped[UUID] = mapped_column(Uuid)
+    action_type: Mapped[str] = mapped_column(String(32))
+    logical_intent: Mapped[str] = mapped_column(String(255))
+    idem_key: Mapped[str] = mapped_column(String(255), unique=True)
+    args: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    __table_args__ = (UniqueConstraint("request_id", "action_type", "logical_intent"),)
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"), unique=True)
+    fields: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    slot: Mapped[str | None] = mapped_column(String)
+    master_id: Mapped[str | None] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String(16), default="created")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

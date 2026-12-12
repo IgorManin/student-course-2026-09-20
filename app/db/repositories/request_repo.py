@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.request import STATUS_NEW, Request
+from app.models.workflow import Event, Message
 
 
 class RequestRepository:
@@ -44,6 +45,17 @@ class RequestRepository:
             attachment_ref=attachment_ref,
         )
         self._session.add(obj)
+        await self._session.flush()
+        self._session.add(Event(request_id=obj.id))
+        self._session.add(
+            Message(
+                request_id=obj.id,
+                direction="in",
+                kind="client_message",
+                idem_key=f"{obj.id}:initial",
+                text=raw_text,
+            )
+        )
         await self._session.flush()
         return obj
 

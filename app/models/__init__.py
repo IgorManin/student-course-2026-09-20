@@ -7,4 +7,18 @@ from app.models.llm_call import LLMCall
 from app.models.reference import Client, Price, ServiceZone
 from app.models.request import Request
 
-__all__ = ["Client", "KBChunk", "KBDocument", "LLMCall", "Price", "Request", "ServiceZone"]
+__all__ = [
+    "Action",
+    "Client",
+    "Event",
+    "KBChunk",
+    "KBDocument",
+    "LLMCall",
+    "Message",
+    "Price",
+    "Request",
+    "ServiceZone",
+    "Ticket",
+]
+
+from app.models.workflow import Action, Event, Message, Ticket

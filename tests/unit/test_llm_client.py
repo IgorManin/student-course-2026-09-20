@@ -137,3 +137,66 @@ async def test_context_limit_is_typed():
             await client.complete([])
     finally:
         await client.aclose()
+
+
+async def test_tool_call_transport():
+    seen = []
+    calls = [
+        {
+            "id": "call1",
+            "type": "function",
+            "function": {"name": "check_zone", "arguments": '{"district":"Приморский"}'},
+        }
+    ]
+
+    def respond(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={
+                "model": "test-model",
+                "choices": [
+                    {
+                        "finish_reason": "tool_calls",
+                        "message": {"content": None, "tool_calls": calls},
+                    }
+                ],
+            },
+        )
+
+    client = adapter(respond)
+    try:
+        tools = [{"type": "function", "function": {"name": "check_zone"}}]
+        result = await client.complete([{"role": "user", "content": "check"}], tools=tools)
+        assert result.tool_calls == calls and result.text is None
+        assert seen[0]["tools"] == tools and seen[0]["parallel_tool_calls"] is False
+        assert "response_format" not in seen[0]
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        None,
+        {"function": None},
+        {},
+        {"function": []},
+        {"function": {"arguments": "{}"}},
+        {"function": {"name": "check_zone", "arguments": {}}},
+        {"function": {"name": "check_zone", "arguments": "{"}},
+        {"function": {"name": "check_zone", "arguments": "[]"}},
+    ],
+)
+async def test_malformed_tool_transport_preserves_usage(call):
+    raw = body(None)
+    raw["choices"][0]["finish_reason"] = "tool_calls"
+    raw["choices"][0]["message"]["tool_calls"] = [call]
+    client = adapter(lambda request: httpx.Response(200, json=raw))
+    try:
+        with pytest.raises(LLMError, match="invalid_output") as failure:
+            await client.complete([], tools=[{"type": "function"}])
+        assert failure.value.result.tokens_in == 100
+        assert failure.value.result.tokens_out == 20
+    finally:
+        await client.aclose()

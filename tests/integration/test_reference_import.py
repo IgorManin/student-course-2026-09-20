@@ -233,7 +233,8 @@ def test_upgrade_and_downgrade_preserve_existing_request(_schema: None) -> None:
         command.upgrade(cfg, "head")
         after = asyncio.run(
             sql("""SELECT to_jsonb(r) - ARRAY[
-            'validation_outcome','validation_reason','validation_sources','cost_total']
+            'validation_outcome','validation_reason','validation_sources','cost_total',
+            'route_decision','route_reason']
             FROM requests r WHERE id='LEGACY-M5'""")
         )
         assert before == after
@@ -241,6 +242,7 @@ def test_upgrade_and_downgrade_preserve_existing_request(_schema: None) -> None:
         assert asyncio.run(
             sql("""SELECT validation_outcome IS NULL AND
             validation_reason IS NULL AND validation_sources IS NULL
+            AND route_decision IS NULL AND route_reason IS NULL
             FROM requests WHERE id='LEGACY-M5'""")
         ) == [True]
         command.downgrade(cfg, "0001")

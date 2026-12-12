@@ -1,8 +1,31 @@
 from __future__ import annotations
 
+import json
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
+
+
+def tool_function(proposal: object) -> tuple[str, str]:
+    """Validate the untrusted envelope before dispatch; schemas validate domain args."""
+    if not isinstance(proposal, dict):
+        raise ValueError("invalid_tool_call")
+    function = proposal.get("function")
+    if not isinstance(function, dict):
+        raise ValueError("invalid_tool_call")
+    name = function.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("invalid_tool_call")
+    arguments = function.get("arguments")
+    if not isinstance(arguments, str):
+        raise ValueError("invalid_tool_arguments")
+    try:
+        parsed = json.loads(arguments)
+    except ValueError:
+        raise ValueError("invalid_tool_arguments") from None
+    if not isinstance(parsed, dict):
+        raise ValueError("invalid_tool_arguments")
+    return name, arguments
 
 
 class LLMResult(BaseModel):

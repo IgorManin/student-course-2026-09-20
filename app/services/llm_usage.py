@@ -44,6 +44,7 @@ async def record_llm_call(
     error: str | None = None,
     *,
     model: str,
+    run_id: UUID | None = None,
     latency_ms: int,
     sessions: async_sessionmaker[AsyncSession] | None = None,
 ) -> None:
@@ -60,6 +61,7 @@ async def record_llm_call(
                 id=call_id,
                 request_id=request_id,
                 step=step,
+                run_id=run_id,
                 attempt=attempt,
                 model=result.model if result else model,
                 prompt_version=prompt_version,
