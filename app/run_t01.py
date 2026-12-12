@@ -17,6 +17,7 @@ from app.core.llm.base import LLMClient
 from app.core.llm.factory import close_llm_client, get_llm_client
 from app.db.session import dispose_engine
 from app.main import create_app
+from app.services.actions import FaultHook
 from app.services.t01_workflow import CheckpointError, run_event
 
 
@@ -27,6 +28,7 @@ async def submit(
     client: LLMClient,
     t01_policy: bool = False,
     conversation_id: str | None = None,
+    fault_hook: FaultHook | None = None,
 ) -> dict[str, Any]:
     async with AsyncClient(
         transport=ASGITransport(app=create_app()), base_url="http://local"
@@ -45,6 +47,7 @@ async def submit(
         client=client,
         event_id=UUID(response.json()["event_id"]),
         t01_policy=t01_policy,
+        fault_hook=fault_hook,
         permissions=frozenset({"read_zone", "read_price", "create_ticket", "send_outbound"}),
     )
 

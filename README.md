@@ -130,8 +130,8 @@ Replay перепроверяет текущий доступ; недоступ�
 из checkpoint. Версия состояния — 4; несовместимый незавершённый checkpoint
 сохраняется и отклоняется с `checkpoint_schema_mismatch`, без автоматической
 миграции/удаления и без бизнес-эффектов. Проверяется также идентичность run/event/request.
-Общая транзакция ticket + confirm в T01 сохранена; восстановление T09 между
-этими эффектами и полный сценарий T14 остаются вне этого шага.
+T09 разделяет ticket и confirm на две транзакции с журналом каждого эффекта;
+восстановление между ними реализовано. Полный сценарий T14 остаётся вне этого шага.
 
 `--t01-policy` явно выбирает проверенную учебную фикстуру регламентов из
 `course/M6-agenty/scenarios.md`: дополнительных ограничений для этого сценария нет.
@@ -259,14 +259,17 @@ demo run --rm -e API_KEYS=test-key -e RUN_LLM_LIVE=0 \
 и сверка с подтверждёнными фактами. Повреждённые предложения завершают событие
 контролируемой эскалацией с причиной в trace; повтор возвращает сохранённый результат.
 
-Граница текущего шага: T01–T04 и продолжение T05 после вопроса об адресе; без пожелания слота.
+Граница текущего шага: T01–T05, восстановление T09 и журнал сообщений T11; без пожелания слота.
 Остальные типы/неполные факты безопасно не создают ticket; полноценные уточнения,
-операторский UI, произвольные изменения заявки, MCP и сценарии T06–T18 здесь не
+операторский UI, произвольные изменения заявки, MCP и сценарии T06–T08, T10, T12–T18 здесь не
 реализованы и не заявлены пройденными. В T01 оба действия резервируются в журнале до
-соответствующих эффектов. **Одна SQL-транзакция** фиксирует ticket, локальный confirm
-и `done/result` обоих действий. Строки справочников блокируются до commit, основания
-перепроверяются после эффектов; изменение evidence откатывает всю операцию, включая
-записи actions. Эскалация сохраняет фактическую причину в validation, а не прежнее
+соответствующих эффектов. **Первая SQL-транзакция** фиксирует ticket, его `done/result` и pending confirm
+со стабильным action_id. **Вторая** фиксирует локальный confirm и его `done/result`.
+Строки справочников блокируются до commit, основания
+перепроверяются после эффектов; изменение evidence откатывает текущий эффект вместе с его журналом.
+При отказе confirm уже сохранённый ticket остаётся, confirm помечается failed;
+обращение эскалируется без повторного ticket. Эскалация сохраняет фактическую
+причину в validation, а не прежнее
 «ок». Повтор после commit использует результаты журнала и терминальный checkpoint,
 не создавая новые эффекты. Это локальный симулятор отправки, не гарантия
 exactly-once для внешнего сетевого канала.
@@ -313,3 +316,64 @@ Python-процессе. Строки `T05=` показывают обе тра�
 `--message-id e1/e2`; повтор e2 сохраняет тот же message-id и conversation-id.
 CLI без управляемой модели вызывает настроенный LLM; тестовая команда выше —
 самодостаточная бесплатная демонстрация.
+
+
+## T09/T11: частичный commit и логическое сообщение
+
+Штатный T01 резервирует pending confirm в транзакции ticket. Затем общий
+исполнитель `execute_outbound` сохраняет Message и Action.done/result атомарно.
+Request остаётся in_progress до завершения confirm; после сбоя checkpoint
+восстановление читает прежние event_id/run_id/action_id из БД. Новый LLM-вызов
+не нужен. Повтор done возвращает журнал, pending заново проверяет текущие права
+и evidence; старое действие завершённого Event не получает права нового запуска.
+
+Демонстрация использует отдельный пустой PostgreSQL в tmpfs и детерминированную
+модель из тестов. Не запускайте её на рабочей БД. Два `run` ниже — **два процесса**:
+
+```bash
+t09() { docker compose -p mentor-t09 -f docker/compose.t01.yml "$@"; }
+t09 build
+t09 up -d postgres
+t09 run --rm runner uv run alembic upgrade head
+# Процесс 1: ожидаемый код завершения 75, ticket=1, confirm=0, in_progress.
+t09 run --rm -e API_KEYS=test-key -e RUN_LLM_LIVE=0 runner \
+  python -m tests.demo_t09 --message-id mentor-t09 --fail-after after_ticket_commit
+# Процесс 2: те же IDs, ticket=1, confirm=1, done; модель запрещена.
+t09 run --rm -e API_KEYS=test-key -e RUN_LLM_LIVE=0 runner \
+  python -m tests.demo_t09 --message-id mentor-t09 --resume
+```
+
+Вывод фаз `before_ticket`, `after_ticket_commit`, `crashed`, `before_recovery`,
+`recovered` содержит идентификаторы, статусы и количество эффектов. Для второго
+сбоя повторите подготовку на **свежем** стенде (`t09 down`, затем `up` и миграции),
+заменив `after_ticket_commit` на `after_confirm_commit`. После первого процесса
+confirm уже равен 1, но Request ещё in_progress и Event.result отсутствует; второй
+процесс завершает тот же запуск без нового исходящего. После показа: `t09 down`.
+
+Просмотр журнала конкретного обращения (подставьте request_id из вывода):
+
+```bash
+t09 exec -T postgres psql -U intake -d intake_test -v request_id=REQ-2026-0001 <<'SQL'
+SELECT r.id,r.status,e.id AS event_id,e.run_id,e.result IS NOT NULL AS completed
+FROM requests r JOIN workflow_events e ON e.request_id=r.id WHERE r.id=:'request_id';
+SELECT id AS action_id,run_id,action_type,logical_intent,status,error,args,result
+FROM actions WHERE request_id=:'request_id' ORDER BY created_at,id;
+SELECT id,kind,idem_key FROM messages WHERE request_id=:'request_id' AND direction='out';
+SELECT count(*) AS tickets FROM tickets WHERE request_id=:'request_id';
+SQL
+```
+
+На пустом временном стенде профильные тесты (очищают схему/данные):
+
+```bash
+t09 run --rm -e API_KEYS=test-key -e RUN_LLM_LIVE=0 runner uv run pytest \
+  tests/integration/test_t01*.py tests/integration/test_t05*.py \
+  tests/integration/test_t09_t11.py -o addopts='' -q -s
+```
+
+T11 вызывает тот же исполнитель, что отправляет confirm в графе: одно намерение
+возвращает прежний action_id/result даже при конкурентном повторе; два разрешённых
+сообщения в открытом запуске получают разные ключи; изменённые args pending дают
+`action_conflict`, не меняя исходные args/fingerprint/status и не отправляя сообщение.
+Проверка не разрешает произвольные новые сообщения после терминального done.
+Это по-прежнему локальный симулятор, не гарантия exactly-once внешнего канала.

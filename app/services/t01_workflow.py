@@ -14,12 +14,14 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.llm.base import LLMClient, LLMError, LLMResult, tool_function
 from app.db.session import get_sessionmaker
 from app.models import Action, Escalation, Event, LLMCall, Message, Price, Request, Ticket
 from app.services import answering, retrieval
+from app.services.actions import FaultHook, execute_outbound, reserve_action
 from app.services.dialogue import QUESTION, assemble, ground_dialogue
 from app.services.llm_usage import record_llm_call
 from app.services.retrieval import AccessContext, Candidate
@@ -106,6 +108,7 @@ async def run_event(
     permissions: frozenset[str] = frozenset(),
     access_context: AccessContext = ANONYMOUS_ACCESS,
     event_id: UUID | None = None,
+    fault_hook: FaultHook | None = None,
 ) -> dict[str, Any]:
     if not isinstance(access_context, AccessContext):
         raise ValueError("trusted_access_context_required")
@@ -602,97 +605,96 @@ async def run_event(
             if state["route_decision"] != "авто":
                 state["status"] = "escalated"
                 return state
-            if not {"create_ticket", "send_outbound"} <= permissions:
-                raise ValueError("action_denied")
             fields = state["facts"]
-            ticket_id: str | None = None
-            action_ids: list[str] = []
-            action_results: list[dict[str, Any]] = []
-            # Both local effects and their journals commit as one unit. Reserve each
-            # action before its effect; publish IDs to graph state only after commit.
+            run_id = UUID(state["run_id"])
+
+            async def verify_evidence(session: AsyncSession) -> None:
+                for entry in state["trace"]:
+                    if "name" in entry:
+                        current = await read_check(session, entry["name"], entry["args"], lock=True)
+                        if current != entry["observation"]:
+                            raise ValueError("evidence_changed")
+
+            if fault_hook:
+                await fault_hook("before_ticket")
+            # Commit 1: ticket + its done journal + the stable pending confirm ID.
             async with sessions() as session, session.begin():
-
-                async def verify_evidence() -> None:
-                    for entry in state["trace"]:
-                        if "name" in entry:
-                            current = await read_check(
-                                session, entry["name"], entry["args"], lock=True
-                            )
-                            if current != entry["observation"]:
-                                raise ValueError("evidence_changed")
-
-                for kind in ("create_ticket", "confirm"):
-                    intent = "initial" if kind == "create_ticket" else f"ticket_confirm:{ticket_id}"
-                    args = (
-                        {"facts_version": state["facts_version"], "fields": fields}
-                        if kind == "create_ticket"
-                        else {
-                            "ticket_id": ticket_id,
-                            "text": f"Заявка {ticket_id} принята. "
-                            f"{fields['service']}: "
-                            f"{state['checks']['check_price']['data']['amount']} ₽. "
-                            "Время выезда не назначено.",
-                        }
+                ticket_action = await reserve_action(
+                    session,
+                    request_id=request_id,
+                    run_id=run_id,
+                    kind="create_ticket",
+                    intent="initial",
+                    args={"facts_version": state["facts_version"], "fields": fields},
+                )
+                if ticket_action.status != "done":
+                    if not {"create_ticket", "send_outbound"} <= permissions:
+                        raise ValueError("action_denied")
+                    await verify_evidence(session)
+                    ticket = Ticket(request_id=request_id, fields=fields)
+                    session.add(ticket)
+                    await session.flush()
+                    ticket_action.result = {"ticket_id": str(ticket.id)}
+                    ticket_action.status = "done"
+                    await session.flush()
+                    await verify_evidence(session)
+                if ticket_action.result is None:
+                    raise ValueError("missing_action_result")
+                ticket_id = ticket_action.result["ticket_id"]
+                intent = f"ticket_confirm:{ticket_id}"
+                args = {
+                    "ticket_id": ticket_id,
+                    "text": f"Заявка {ticket_id} принята. {fields['service']}: "
+                    f"{state['checks']['check_price']['data']['amount']} ₽. "
+                    "Время выезда не назначено.",
+                }
+                confirm = await reserve_action(
+                    session,
+                    request_id=request_id,
+                    run_id=run_id,
+                    kind="confirm",
+                    intent=intent,
+                    args=args,
+                )
+                ticket_result: dict[str, Any] = {
+                    "action_id": str(ticket_action.id),
+                    "type": "create_ticket",
+                    "result": dict(ticket_action.result),
+                }
+                confirm_id = confirm.id
+            state["action_ids"] = [ticket_result["action_id"], str(confirm_id)]
+            state["action_results"] = [ticket_result]
+            if fault_hook:
+                await fault_hook("after_ticket_commit")
+            # Commit 2: outbound confirm and its done/result, never another ticket.
+            try:
+                async with sessions() as session, session.begin():
+                    confirm = await execute_outbound(
+                        session,
+                        request_id=request_id,
+                        run_id=run_id,
+                        kind="confirm",
+                        intent=intent,
+                        args=args,
+                        permissions=permissions,
+                        verify=verify_evidence,
                     )
-                    fingerprint = hashlib.sha256(canonical(args).encode()).hexdigest()
-                    action = await session.scalar(
-                        select(Action)
-                        .where(
-                            Action.request_id == request_id,
-                            Action.action_type == kind,
-                            Action.logical_intent == intent,
-                        )
-                        .with_for_update()
-                    )
-                    if action is None:
-                        action = Action(
-                            id=uuid4(),
-                            request_id=request_id,
-                            run_id=UUID(state["run_id"]),
-                            action_type=kind,
-                            logical_intent=intent,
-                            idem_key=f"{request_id}:{kind}:{intent}",
-                            args=args,
-                            fingerprint=fingerprint,
-                            status="pending",
-                        )
-                        session.add(action)
-                        await session.flush()
-                    if action.fingerprint != fingerprint:
-                        raise ValueError("action_conflict")
-                    action_id = action.id
-                    if action.status != "done":
-                        await verify_evidence()
-                        if kind == "create_ticket":
-                            ticket = Ticket(request_id=request_id, fields=fields)
-                            session.add(ticket)
-                            await session.flush()
-                            action.result = {"ticket_id": str(ticket.id)}
-                        else:
-                            message = Message(
-                                request_id=request_id,
-                                direction="out",
-                                kind="confirm",
-                                idem_key=f"{request_id}:confirm:{action_id}",
-                                text=str(args["text"]),
-                            )
-                            session.add(message)
-                            await session.flush()
-                            action.result = {"message_id": str(message.id), "text": message.text}
-                        action.status = "done"
-                        await session.flush()
-                        # Includes source changes caused by local SQL triggers.
-                        await verify_evidence()
-                    if action.result is None:
-                        raise ValueError("missing_action_result")
-                    if kind == "create_ticket":
-                        ticket_id = action.result["ticket_id"]
-                    action_ids.append(str(action_id))
-                    action_results.append(
-                        {"action_id": str(action_id), "type": kind, "result": action.result}
-                    )
-            state["action_ids"] = action_ids
-            state["action_results"] = action_results
+                    confirm_result = {
+                        "action_id": str(confirm.id),
+                        "type": "confirm",
+                        "result": dict(confirm.result or {}),
+                    }
+            except ValueError as exc:
+                # Preserve the committed ticket; record a known refusal of the pending effect.
+                if str(exc) != "action_conflict":
+                    async with sessions() as session, session.begin():
+                        pending = await session.get(Action, confirm_id, with_for_update=True)
+                        if pending is not None and pending.status == "pending":
+                            pending.status, pending.error = "failed", str(exc)
+                raise
+            if fault_hook:
+                await fault_hook("after_confirm_commit")
+            state["action_results"] = [ticket_result, confirm_result]
             state["status"] = "done"
             return state
 

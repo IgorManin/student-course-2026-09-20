@@ -1,4 +1,4 @@
-"""Local ticket/confirm effects must roll back together when evidence changes."""
+"""Each local effect rolls back with its journal; committed tickets survive confirm failure."""
 
 import pytest
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -11,7 +11,7 @@ from tests.integration.test_t01 import TEXT, Model, seed
 
 
 @pytest.mark.parametrize("effect_table", ["tickets", "messages"])
-async def test_t01_evidence_change_rolls_back_all_effects(_clean_db, effect_table):
+async def test_t01_evidence_change_rolls_back_current_effect(_clean_db, effect_table):
     await seed()
     async with get_sessionmaker()() as session, session.begin():
         await session.execute(
@@ -36,7 +36,11 @@ async def test_t01_evidence_change_rolls_back_all_effects(_clean_db, effect_tabl
         assert result["status"] == "escalated"
         assert result["route_reason"] == "guardrail:evidence_changed"
         assert result["route_decision"] == "эскалация"
-        assert result["action_ids"] == result["action_results"] == []
+        if effect_table == "tickets":
+            assert result["action_ids"] == result["action_results"] == []
+        else:
+            assert len(result["action_ids"]) == 2
+            assert [a["type"] for a in result["action_results"]] == ["create_ticket"]
         assert result["trace"][-1] == {"step": "act", "error": "evidence_changed"}
         assert [entry.get("name") for entry in result["trace"][:3]] == [
             "check_zone",
@@ -51,7 +55,16 @@ async def test_t01_evidence_change_rolls_back_all_effects(_clean_db, effect_tabl
                     select(func.count()).select_from(Message).where(Message.direction == "out")
                 ),
             }
-            assert counts == {"tickets": 0, "actions": 0, "confirms": 0}
+            assert counts == {
+                "tickets": int(effect_table == "messages"),
+                "actions": 2 if effect_table == "messages" else 0,
+                "confirms": 0,
+            }
+            if effect_table == "messages":
+                confirm = await session.scalar(
+                    select(Action).where(Action.action_type == "confirm")
+                )
+                assert confirm.status == "failed" and confirm.error == "evidence_changed"
             req = await session.get(Request, result["request_id"])
             assert req.status == "escalated"
             assert req.validation_outcome == "данных_нет"
