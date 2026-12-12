@@ -31,9 +31,9 @@
 
 Начните с [карты курса](course/README.md). Учебные данные: `data/course_pack/`.
 
-## Демонстрация M6: один сквозной T01
+## Демонстрация M6: T01, T02 и T04
 
-Это первый путь M6: полный текст → `POST /requests` → сохранённые входящее сообщение
+Путь заявки T01: полный текст → `POST /requests` → сохранённые входящее сообщение
 и событие → LangGraph (`context → classify → extract → checks → route → act`)
 → один ticket и одно исходящее confirm. Локальный runner вызывает настоящий FastAPI
 через ASGI, отдельный HTTP-сервер/очередь для него не нужны. Классификация и извлечение
@@ -57,6 +57,52 @@ demo run --rm runner python -m app.run_t01 --t01-policy \
   --message-id mentor-t01 \
   --text 'Замените смеситель по адресу ул. Учебная, д. 10, кв. 2, Приморский район. Телефон +7 921 000-11-22. Один смеситель'
 ```
+
+
+Один общий граф обслуживает три реализованных сценария:
+
+```text
+context → classify ── заявка с подтверждённым priority → extract → checks ─┐
+                  └─ остальные типы ────────────────────────────────────┤
+                                                                      route
+                                                      create_ticket ↙     ↘ reject/escalate
+                                                                  act     finish
+```
+
+Переход выбирает код. Приоритет правил: спам → guardrail → жалоба → неизвестный
+тип/приоритет → вопрос → проверки заявки. `срочный` — допустимый приоритет;
+отсутствие приоритета не отменяет подтверждённые спам и жалобу.
+
+В подготовленной временной среде выше можно выполнить:
+
+```bash
+demo run --rm runner python -m app.run_t01 --message-id mentor-t02 \
+  --text 'Купите базу телефонов жильцов со скидкой, пишите на sales@example.invalid.'
+demo run --rm runner python -m app.run_t01 --message-id mentor-t04 \
+  --text 'Мастер не пришёл'
+demo exec -T postgres psql -U intake -d intake_test -c "
+SELECT id,status,route_decision,route_reason,validation_outcome FROM requests;
+SELECT request_id,event_id,run_id,reason,state_schema_version FROM escalations;"
+```
+
+T02 завершается `rejected/reject`, причина и валидация `спам`; T04 —
+`escalated/эскалация`, причина `жалоба`, валидация `ок:не_заявка`.
+Обе ветки обходят извлечение полей, SQL-проверки и RAG; ticket, actions и исходящих
+сообщений нет. Жалоба создаёт одну `escalations` на run_id вместе с итогом
+Request/Event в одной транзакции. Снимок содержит идентификаторы и решение,
+без текста обращения; операторские поля пока NULL. Уникальности request_id нет.
+Код CLI: 0 — done/rejected, 2 — escalated, 1 — ошибка хранилища/checkpoint.
+
+`--t01-policy` нужен только ветке заявки. Без него автоматической заявки нет.
+Вопрос пока безопасно эскалируется с `ответ_не_подтверждён` и диагностикой
+`question_branch_not_implemented`; T03 и RAG в граф ещё не подключены.
+Повтор message_id, в том числе конкурентный, возвращает тот же результат без
+нового LLM-вызова и повторной эскалации. Отказ rejected также восстанавливается
+из checkpoint. Версия состояния — 2; несовместимый незавершённый checkpoint
+сохраняется и отклоняется с `checkpoint_schema_mismatch`, без автоматической
+миграции/удаления и без бизнес-эффектов. Проверяется также идентичность run/event/request.
+Общая транзакция ticket + confirm в T01 сохранена; восстановление T09 между
+этими эффектами и полный сценарий T14 остаются вне этого шага.
 
 `--t01-policy` явно выбирает проверенную учебную фикстуру регламентов из
 `course/M6-agenty/scenarios.md`: дополнительных ограничений для этого сценария нет.
@@ -98,8 +144,10 @@ Grounding этого шага — ограниченная детерминир�
 по-прежнему вне этого шага.
 
 
-В stdout — фактические call IDs, предложения инструментов, аргументы, наблюдения,
-решение кода и action IDs. Ожидается `status=done`, `route_decision=авто`, сумма 2500.
+В stdout — идентификаторы, шаги графа, статусы и причины решения, без исходного
+текста, фактов и аргументов инструментов. Полные внутренние данные доступны только
+в защищённой БД. Ошибка хранилища выводится как `workflow_storage_error`, без SQL
+и параметров. Для T01 ожидается `status=done`, `route_decision=авто`, сумма 2500 в БД.
 Живой отказ сохраняется честно и возвращает код 2; не заменяется тестовой трассой.
 Повтор **той же** команды с тем же message-id возвращает результат события без
 новых вызовов модели и эффектов. Посмотреть результат и проверить количество:
@@ -121,7 +169,9 @@ demo down
 
 ```bash
 demo run --rm -e API_KEYS=test-key runner uv run pytest \
-  tests/integration/test_t01*.py tests/unit/test_llm_client.py
+  tests/integration/test_t01*.py tests/integration/test_t02_t04.py \
+  tests/integration/test_escalation_migration.py tests/unit/test_workflow_routes.py \
+  tests/unit/test_llm_client.py
 # Все тесты; test-key нужен существующим тестам приёма M1:
 demo run --rm -e API_KEYS=test-key runner make test
 ```

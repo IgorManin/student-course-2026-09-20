@@ -15,7 +15,7 @@ from app.services.reference_import import normalize_district
 class Classification(BaseModel):
     model_config = ConfigDict(extra="forbid")
     req_type: Literal["заявка", "вопрос", "жалоба", "спам"] | None
-    priority: Literal["низкий", "средний", "высокий"] | None
+    priority: Literal["низкий", "средний", "высокий", "срочный"] | None
 
 
 class Facts(BaseModel):

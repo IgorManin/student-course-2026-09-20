@@ -10,6 +10,7 @@ from app.models.request import Request
 __all__ = [
     "Action",
     "Client",
+    "Escalation",
     "Event",
     "KBChunk",
     "KBDocument",
@@ -21,4 +22,4 @@ __all__ = [
     "Ticket",
 ]
 
-from app.models.workflow import Action, Event, Message, Ticket
+from app.models.workflow import Action, Escalation, Event, Message, Ticket

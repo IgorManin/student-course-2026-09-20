@@ -1,0 +1,65 @@
+"""Code-owned first-event routes; request checks remain the existing T01 validator."""
+
+from typing import Any, Literal, TypedDict
+
+from app.services.t01_components import decide
+
+
+class Route(TypedDict):
+    route_decision: str
+    route_reason: str
+    validation_outcome: str
+    validation_reason: str
+    required_action: Literal["create_ticket", "reject", "escalate"]
+
+
+def decide_route(
+    classification: dict[str, Any],
+    checks: dict[str, Any],
+    *,
+    guardrail_reason: str | None = None,
+    classification_error: str | None = None,
+) -> Route:
+    kind = classification.get("req_type")
+    action: Literal["create_ticket", "reject", "escalate"] = "escalate"
+    decision, reason, outcome = "эскалация", "тип_не_подтверждён", "данных_нет"
+    diagnostic = classification_error
+    if kind == "спам":
+        decision, reason, outcome, action = "reject", "спам", "спам", "reject"
+    elif guardrail_reason:
+        reason = "guardrail:" + guardrail_reason
+    elif kind == "жалоба":
+        reason, outcome = "жалоба", "ок:не_заявка"
+    elif kind is None or classification.get("priority") is None:
+        pass
+    elif kind == "вопрос":
+        reason, diagnostic = "ответ_не_подтверждён", "question_branch_not_implemented"
+    elif kind == "заявка":
+        reason = decide(checks)
+        if reason == "ок":
+            decision, outcome, action = "авто", "ок", "create_ticket"
+        elif reason == "вне_зоны":
+            outcome = "правило_не_выполнено:вне_зоны"
+        elif reason == "нет_в_прайсе":
+            outcome = "данных_нет:нет_в_прайсе"
+        elif reason == "сумма_выше_порога":
+            outcome = "ок:сумма_выше_порога"
+    return Route(
+        route_decision=decision,
+        route_reason=reason,
+        validation_outcome=outcome,
+        validation_reason=diagnostic or reason,
+        required_action=action,
+    )
+
+
+def classification_branch(state: dict[str, Any]) -> Literal["extract", "route"]:
+    labels = state.get("classification", {})
+    if (
+        labels.get("req_type") == "заявка"
+        and labels.get("priority") is not None
+        and not state.get("guardrail_reason")
+        and not state.get("classification_error")
+    ):
+        return "extract"
+    return "route"

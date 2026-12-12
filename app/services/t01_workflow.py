@@ -1,11 +1,11 @@
-"""First-event LangGraph path. T01 policy is explicit, never inferred from an empty KB."""
+"""One first-event graph for T01, T02 and T04. Question handling awaits T03."""
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import json
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 from uuid import UUID, uuid4
 
 import psycopg
@@ -18,7 +18,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.llm.base import LLMClient, LLMError, LLMResult, tool_function
 from app.db.session import get_sessionmaker
-from app.models import Action, Event, Message, Price, Request, Ticket
+from app.models import Action, Escalation, Event, Message, Price, Request, Ticket
 from app.services.llm_usage import record_llm_call
 from app.services.t01_components import (
     TOOLS,
@@ -26,10 +26,17 @@ from app.services.t01_components import (
     Facts,
     PriceArgs,
     ZoneArgs,
-    decide,
     grounded,
     read_check,
 )
+from app.services.workflow_routing import Route, classification_branch, decide_route
+
+STATE_SCHEMA_VERSION = 2
+
+
+class CheckpointError(ValueError):
+    """Unknown state must not be executed or silently discarded."""
+
 
 POLICY = {
     "version": "t01-v1",
@@ -55,9 +62,25 @@ class State(TypedDict, total=False):
     action_results: list[dict[str, Any]]
     action_ids: list[str]
     route_reason: str
+    validation_outcome: str
+    validation_reason: str
+    validation_sources: list[dict[str, Any]]
+    required_action: Literal["create_ticket", "reject", "escalate"]
+    guardrail_reason: str
+    classification_error: str
+    escalation_id: str
+    steps: list[str]
     route_decision: str
     status: str
     policy: dict[str, Any]
+
+
+def apply_route(state: State, route: Route) -> None:
+    state["route_decision"] = route["route_decision"]
+    state["route_reason"] = route["route_reason"]
+    state["validation_outcome"] = route["validation_outcome"]
+    state["validation_reason"] = route["validation_reason"]
+    state["required_action"] = route["required_action"]
 
 
 def canonical(value: Any) -> str:
@@ -71,8 +94,6 @@ async def run_event(
     t01_policy: bool = False,
     permissions: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
-    if not t01_policy:
-        raise ValueError("explicit_reviewed_t01_policy_required")
     sessions = get_sessionmaker()
     dsn = get_settings().database_url.replace("postgresql+asyncpg://", "postgresql://")
     # Session lock serializes a request without holding a SQL transaction across LLM calls.
@@ -85,19 +106,18 @@ async def run_event(
                 raise ValueError("unknown_event")
             if event.result is not None:
                 return event.result
-            request.status = "in_progress"
             initial: State = {
                 "request_id": request_id,
                 "event_id": str(event.id),
                 "run_id": str(event.run_id),
-                "state_schema_version": 1,
+                "state_schema_version": STATE_SCHEMA_VERSION,
                 "trace": [],
                 "call_ids": [],
                 "action_ids": [],
                 "action_results": [],
                 "missing": [],
                 "checks": {},
-                "policy": POLICY,
+                "steps": [],
             }
 
         async def call(
@@ -162,13 +182,12 @@ async def run_event(
                 "routing_method": "llm",
                 "type_confidence": None,
             }
-            if labels.req_type != "заявка" or labels.priority is None:
-                state["route_reason"] = "outside_t01_request"
             return state
 
         async def extract(state: State) -> State:
-            if state.get("route_reason"):
-                return state
+            if not t01_policy:
+                raise ValueError("explicit_reviewed_t01_policy_required")
+            state["policy"] = POLICY
             async with sessions() as session:
                 rows = (await session.scalars(select(Price).order_by(Price.code))).all()
                 catalog = [{"code": p.code, "name": p.name, "unit": p.unit} for p in rows]
@@ -262,20 +281,22 @@ async def run_event(
             return state
 
         async def route(state: State) -> State:
-            reason = state.get("route_reason") or decide(state["checks"])
-            state["route_reason"] = reason
-            state["route_decision"] = "авто" if reason == "ок" else "эскалация"
-            async with sessions() as session, session.begin():
-                req = await session.get(Request, request_id, with_for_update=True)
-                if req is None:
-                    raise ValueError("request_disappeared")
-                req.route_reason, req.route_decision = reason, state["route_decision"]
-                req.validation_outcome = "ок" if reason == "ок" else "данных_нет"
-                req.validation_reason = reason
-                req.validation_sources = [
-                    state["policy"],
-                    *[ref for check in state["checks"].values() for ref in check["source_refs"]],
-                ]
+            apply_route(
+                state,
+                decide_route(
+                    state.get("classification", {}),
+                    state["checks"],
+                    guardrail_reason=state.get("guardrail_reason"),
+                    classification_error=state.get("classification_error"),
+                ),
+            )
+            state["validation_sources"] = ([state["policy"]] if "policy" in state else []) + [
+                ref for check in state["checks"].values() for ref in check["source_refs"]
+            ]
+            return state
+
+        async def finish(state: State) -> State:
+            state["status"] = "rejected" if state["required_action"] == "reject" else "escalated"
             return state
 
         async def act(state: State) -> State:
@@ -378,6 +399,7 @@ async def run_event(
 
         def guarded(fn: Any) -> Any:
             async def wrapped(state: State) -> State:
+                state["steps"] = [*state.get("steps", []), fn.__name__]
                 try:
                     return await fn(state)  # type: ignore[no-any-return]
                 except (LLMError, ValueError, ValidationError, TimeoutError) as exc:
@@ -386,9 +408,22 @@ async def run_event(
                     if isinstance(exc, ValidationError):
                         reason = "invalid_schema"
                     state["trace"].append({"step": fn.__name__, "error": reason[:100]})
-                    state["route_reason"] = "guardrail:" + reason[:100]
-                    state["route_decision"] = "эскалация"
-                    state["status"] = "escalated"
+                    if fn.__name__ == "classify":
+                        state["classification_error"] = reason[:100]
+                    else:
+                        state["guardrail_reason"] = reason[:100]
+                    apply_route(
+                        state,
+                        decide_route(
+                            state.get("classification", {}),
+                            state["checks"],
+                            guardrail_reason=state.get("guardrail_reason"),
+                            classification_error=state.get("classification_error"),
+                        ),
+                    )
+                    state["status"] = (
+                        "rejected" if state["required_action"] == "reject" else "escalated"
+                    )
                     return state
 
             return wrapped
@@ -403,17 +438,25 @@ async def run_event(
                 ("checks", checks),
                 ("route", route),
                 ("act", act),
+                ("finish", finish),
             ]:
                 builder.add_node(name, guarded(fn))
             builder.add_edge(START, "context")
             for a, b in [
                 ("context", "classify"),
-                ("classify", "extract"),
                 ("extract", "checks"),
                 ("checks", "route"),
-                ("route", "act"),
             ]:
                 builder.add_edge(a, b)
+            builder.add_conditional_edges(
+                "classify", classification_branch, {"extract": "extract", "route": "route"}
+            )
+            builder.add_conditional_edges(
+                "route",
+                lambda state: state["required_action"],
+                {"create_ticket": "act", "reject": "finish", "escalate": "finish"},
+            )
+            builder.add_edge("finish", END)
             builder.add_edge("act", END)
             graph = builder.compile(checkpointer=saver)
             config: RunnableConfig = {
@@ -421,11 +464,28 @@ async def run_event(
                 "recursion_limit": 32,
             }
             snapshot = await graph.aget_state(config)
-            if not snapshot.next and snapshot.values.get("status") in ("done", "escalated"):
+            if snapshot.values:
+                if snapshot.values.get("state_schema_version") != STATE_SCHEMA_VERSION:
+                    raise CheckpointError("checkpoint_schema_mismatch")
+                if any(
+                    snapshot.values.get(key) != initial[key]
+                    for key in ("request_id", "event_id", "run_id")
+                ):
+                    raise CheckpointError("checkpoint_identity_mismatch")
+            if not snapshot.next and snapshot.values.get("status") in (
+                "done",
+                "escalated",
+                "rejected",
+            ):
                 # Final writes can survive a failed checkpoint/event-result commit.
                 # Reuse that outcome instead of reclassifying an already executed event.
                 final = snapshot.values
             else:
+                async with sessions() as session, session.begin():
+                    request = await session.get(Request, request_id, with_for_update=True)
+                    if request is None:
+                        raise ValueError("request_disappeared")
+                    request.status = "in_progress"
                 final = await graph.ainvoke(None if snapshot.next else initial, config)
         result = dict(final)
         async with sessions() as session, session.begin():
@@ -435,7 +495,43 @@ async def run_event(
                 raise ValueError("event_disappeared")
             req.status = result["status"]
             req.route_decision, req.route_reason = result["route_decision"], result["route_reason"]
-            req.validation_outcome = "ок" if result["route_reason"] == "ок" else "данных_нет"
-            req.validation_reason = result["route_reason"]
+            req.validation_outcome = result["validation_outcome"]
+            req.validation_reason = result["validation_reason"]
+            req.validation_sources = result.get("validation_sources", [])
+            if result["status"] == "escalated":
+                escalation = await session.scalar(
+                    select(Escalation).where(Escalation.run_id == event.run_id)
+                )
+                if escalation is None:
+                    # Source text stays in protected Message/Event records.
+                    snapshot_data = {
+                        key: result[key]
+                        for key in (
+                            "request_id",
+                            "event_id",
+                            "run_id",
+                            "message_id",
+                            "state_schema_version",
+                            "classification",
+                            "route_decision",
+                            "route_reason",
+                            "validation_outcome",
+                            "validation_reason",
+                            "required_action",
+                            "steps",
+                        )
+                        if key in result
+                    }
+                    escalation = Escalation(
+                        request_id=request_id,
+                        event_id=event.id,
+                        run_id=event.run_id,
+                        reason=result["route_reason"],
+                        state_schema_version=result["state_schema_version"],
+                        state_snapshot=snapshot_data,
+                    )
+                    session.add(escalation)
+                    await session.flush()
+                result["escalation_id"] = str(escalation.id)
             event.result = result
         return result

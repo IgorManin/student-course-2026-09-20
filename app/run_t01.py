@@ -1,4 +1,4 @@
-"""Local API → saved event → LangGraph runner. Explicit reviewed T01 policy only."""
+"""Saved event → shared graph. Only the T01 branch requires its explicit policy."""
 
 from __future__ import annotations
 
@@ -8,13 +8,15 @@ import json
 from typing import Any
 
 from httpx import ASGITransport, AsyncClient
+from psycopg import Error as CheckpointStorageError
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
 from app.core.llm.base import LLMClient
 from app.core.llm.factory import close_llm_client, get_llm_client
 from app.db.session import dispose_engine
 from app.main import create_app
-from app.services.t01_workflow import run_event
+from app.services.t01_workflow import CheckpointError, run_event
 
 
 async def submit(
@@ -37,13 +39,42 @@ async def submit(
     )
 
 
+def public_result(result: dict[str, Any]) -> dict[str, Any]:
+    """CLI diagnostics exclude input text, facts, tool arguments and outgoing content."""
+    return {
+        key: result[key]
+        for key in (
+            "request_id",
+            "event_id",
+            "run_id",
+            "status",
+            "route_decision",
+            "route_reason",
+            "validation_outcome",
+            "validation_reason",
+            "required_action",
+            "steps",
+            "call_ids",
+            "action_ids",
+            "escalation_id",
+        )
+        if key in result
+    }
+
+
 async def run(args: argparse.Namespace) -> int:
     try:
         result = await submit(
             args.text, args.message_id, client=get_llm_client(), t01_policy=args.t01_policy
         )
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0 if result["status"] == "done" else 2
+        print(json.dumps(public_result(result), ensure_ascii=False, indent=2))
+        return 0 if result["status"] in ("done", "rejected") else 2
+    except CheckpointError as exc:
+        print(json.dumps({"error": str(exc), "status": "not_executed"}))
+        return 1
+    except (SQLAlchemyError, CheckpointStorageError):
+        print(json.dumps({"error": "workflow_storage_error", "status": "not_completed"}))
+        return 1
     finally:
         await close_llm_client()
         await dispose_engine()
@@ -56,7 +87,6 @@ def main() -> int:
     parser.add_argument(
         "--t01-policy",
         action="store_true",
-        required=True,
         help="Reviewed no-extra-restrictions fixture from M6/scenarios, not production",
     )
     return asyncio.run(run(parser.parse_args()))
