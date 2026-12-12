@@ -46,7 +46,7 @@ TOOL_DEFINITIONS: list[tuple[str, str, type[BaseModel]]] = [
     ("check_price", "Проверить цену и вычислить сумму по SQL-прайсу.", PriceArgs),
 ]
 
-TOOLS = [
+TOOLS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
@@ -296,8 +296,8 @@ def decide(checks: dict[str, Any]) -> str:
         return "вне_зоны"
     if price and (price["status"] == "not_found" or not price["data"].get("active")):
         return "нет_в_прайсе"
+    if price and price["status"] == "ok" and Decimal(price["data"]["amount"]) > Decimal(15000):
+        return "сумма_выше_порога"
     if not zone or not price or zone["status"] != "ok" or price["status"] != "ok":
         return "проверка_недоступна"
-    if Decimal(price["data"]["amount"]) > Decimal(15000):
-        return "сумма_выше_порога"
     return "ок"

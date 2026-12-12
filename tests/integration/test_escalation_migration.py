@@ -46,7 +46,6 @@ async def snapshot():
 
 def test_0007_roundtrip_preserves_t01(_schema):
     cfg = _alembic_config()
-    command.downgrade(cfg, "0006")
 
     async def initial():
         try:
@@ -56,10 +55,11 @@ def test_0007_roundtrip_preserves_t01(_schema):
             await dispose_engine()
 
     result = asyncio.run(initial())
+    command.downgrade(cfg, "0006")
     before = asyncio.run(snapshot())
     assert result["status"] == "done"
     try:
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0007")
         assert asyncio.run(snapshot()) == before
 
         async def constraints():
@@ -87,7 +87,7 @@ def test_0007_roundtrip_preserves_t01(_schema):
         asyncio.run(constraints())
         command.downgrade(cfg, "0006")
         assert asyncio.run(snapshot()) == before
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0007")
         assert asyncio.run(snapshot()) == before
         print("0006 → 0007 → 0006 → 0007: T01 rows unchanged; unique run, non-unique request")
     finally:

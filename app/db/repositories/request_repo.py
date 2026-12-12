@@ -46,16 +46,16 @@ class RequestRepository:
         )
         self._session.add(obj)
         await self._session.flush()
-        self._session.add(Event(request_id=obj.id))
-        self._session.add(
-            Message(
-                request_id=obj.id,
-                direction="in",
-                kind="client_message",
-                idem_key=f"{obj.id}:initial",
-                text=raw_text,
-            )
+        message = Message(
+            request_id=obj.id,
+            direction="in",
+            kind="client_message",
+            idem_key=f"{obj.id}:initial",
+            text=raw_text,
         )
+        self._session.add(message)
+        await self._session.flush()
+        self._session.add(Event(request_id=obj.id, message_id=message.id, idem_key=idem_key))
         await self._session.flush()
         return obj
 

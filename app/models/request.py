@@ -9,7 +9,17 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, DateTime, Index, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,6 +37,8 @@ class Request(Base):
     thread_key: Mapped[str] = mapped_column(String(255), nullable=False)
     idem_key: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=STATUS_NEW)
+    round_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_question_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     client_contact: Mapped[str | None] = mapped_column(String(255), nullable=True)
     client_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

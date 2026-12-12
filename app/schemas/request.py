@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -41,6 +42,7 @@ class RequestOut(BaseModel):
     id: str
     status: str
     created_at: datetime
+    event_id: UUID | None = None
 
 
 class DepStatus(BaseModel):

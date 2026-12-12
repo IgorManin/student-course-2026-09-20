@@ -412,4 +412,7 @@ def test_0005_preserves_existing_request(_schema):
         assert asyncio.run(sql("SELECT id FROM llm_calls")) == []
     finally:
         command.upgrade(cfg, "head")
+        # 0008 backfills dialogue identities for this legacy request.
+        asyncio.run(sql("DELETE FROM workflow_events WHERE request_id='REQ-BEFORE-0005'"))
+        asyncio.run(sql("DELETE FROM messages WHERE request_id='REQ-BEFORE-0005'"))
         asyncio.run(sql("DELETE FROM requests WHERE id='REQ-BEFORE-0005'"))

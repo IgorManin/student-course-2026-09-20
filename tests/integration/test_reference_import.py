@@ -234,7 +234,7 @@ def test_upgrade_and_downgrade_preserve_existing_request(_schema: None) -> None:
         after = asyncio.run(
             sql("""SELECT to_jsonb(r) - ARRAY[
             'validation_outcome','validation_reason','validation_sources','cost_total',
-            'route_decision','route_reason']
+            'route_decision','route_reason','round_count','last_question_at']
             FROM requests r WHERE id='LEGACY-M5'""")
         )
         assert before == after
@@ -243,10 +243,13 @@ def test_upgrade_and_downgrade_preserve_existing_request(_schema: None) -> None:
             sql("""SELECT validation_outcome IS NULL AND
             validation_reason IS NULL AND validation_sources IS NULL
             AND route_decision IS NULL AND route_reason IS NULL
+            AND round_count=0 AND last_question_at IS NULL
             FROM requests WHERE id='LEGACY-M5'""")
         ) == [True]
         command.downgrade(cfg, "0001")
         assert asyncio.run(sql("SELECT to_jsonb(r) FROM requests r WHERE id='LEGACY-M5'")) == before
     finally:
         command.upgrade(cfg, "head")
+        asyncio.run(sql("DELETE FROM workflow_events WHERE request_id='LEGACY-M5'"))
+        asyncio.run(sql("DELETE FROM messages WHERE request_id='LEGACY-M5'"))
         asyncio.run(sql("DELETE FROM requests WHERE id='LEGACY-M5'"))

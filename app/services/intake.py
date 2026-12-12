@@ -1,11 +1,8 @@
-"""Приём обращения с идемпотентностью (M1.7 = S1, начало).
+"""Per-message deduplication and trusted-dialogue correlation (M1 / T05).
 
-thread_key = ``channel:(contact|anon)``. idem_key:
-- есть ``message_id`` → ``channel:message_id``;
-- иначе → хеш ``channel|contact|нормализованный_text|date-bucket``.
-
-Гонка двух одинаковых запросов ловится уникальным индексом ``uq_requests_idem_key``:
-проигравший получает IntegrityError, читает существующую запись и отдаёт её (не 500).
+Legacy inputs retain M1 keys. Authenticated adapters may provide a stable dialogue
+namespace; each message then has its own Event and the open Request is reused.
+Anonymous/contact-only inputs never implicitly continue another request.
 """
 
 from __future__ import annotations
@@ -13,11 +10,15 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from uuid import UUID
 
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import Conflict
 from app.db.repositories.request_repo import RequestRepository
+from app.models import Event, Message
 from app.models.request import Request
 from app.schemas.request import RequestCreate
 
@@ -26,6 +27,7 @@ from app.schemas.request import RequestCreate
 class IntakeResult:
     request: Request
     is_new: bool
+    event_id: UUID
 
 
 def _normalize_text(value: str) -> str:
@@ -61,14 +63,97 @@ class IntakeService:
         self._session = session
         self._repo = RequestRepository(session)
 
-    async def accept(self, payload: RequestCreate) -> IntakeResult:
+    async def _existing(self, idem_key: str) -> IntakeResult | None:
+        event = await self._session.scalar(select(Event).where(Event.idem_key == idem_key))
+        if event is None:
+            return None
+        request = await self._session.get(Request, event.request_id)
+        if request is None:
+            raise Conflict("event_request_missing")
+        return IntakeResult(request, False, event.id)
+
+    async def accept(
+        self, payload: RequestCreate, *, trusted_thread: str | None = None
+    ) -> IntakeResult:
         idem_key = build_idem_key(payload)
-
-        existing = await self._repo.get_by_idem_key(idem_key)
-        if existing is not None:
-            return IntakeResult(request=existing, is_new=False)
-
-        thread_key = build_thread_key(payload.channel.value, payload.client_contact)
+        if trusted_thread:
+            if not payload.message_id:
+                raise Conflict("conversation_requires_message_id")
+            idem_key = (
+                "dialogue:"
+                + hashlib.sha256(f"{trusted_thread}:{payload.message_id}".encode()).hexdigest()
+            )
+            await self._session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": trusted_thread},
+            )
+        existing = await self._existing(idem_key)
+        if existing:
+            return existing
+        thread_key = trusted_thread or build_thread_key(
+            payload.channel.value, payload.client_contact
+        )
+        if trusted_thread:
+            candidates = list(
+                await self._session.scalars(
+                    select(Request).where(
+                        Request.thread_key == thread_key,
+                        Request.status.in_(["new", "in_progress", "need_info", "escalated"]),
+                    )
+                )
+            )
+            if len(candidates) > 1:
+                raise Conflict("correlation_ambiguous")
+            if candidates:
+                request = candidates[0]
+                # Same lock as the workflow, released at intake commit; never wait
+                # for a model while holding a SQL transaction.
+                await self._session.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                    {"key": request.id},
+                )
+                await self._session.refresh(request)
+                if request.status in ("new", "in_progress", "need_info", "escalated"):
+                    previous = (
+                        await self._session.scalars(
+                            select(Event)
+                            .where(Event.request_id == request.id)
+                            .order_by(Event.ordinal.desc())
+                        )
+                    ).first()
+                    if previous is None or previous.result is None:
+                        raise Conflict("previous_event_not_completed")
+                    message = Message(
+                        request_id=request.id,
+                        direction="in",
+                        kind="client_message",
+                        idem_key=idem_key,
+                        text=payload.raw_text,
+                    )
+                    self._session.add(message)
+                    await self._session.flush()
+                    event = Event(
+                        request_id=request.id,
+                        message_id=message.id,
+                        idem_key=idem_key,
+                        ordinal=previous.ordinal + 1,
+                    )
+                    self._session.add(event)
+                    await self._session.flush()
+                    if request.status == "escalated":
+                        event.result = {
+                            "request_id": request.id,
+                            "event_id": str(event.id),
+                            "run_id": str(event.run_id),
+                            "status": "escalated",
+                            "route_decision": "эскалация",
+                            "route_reason": request.route_reason or "у_оператора",
+                            "action_ids": [],
+                            "call_ids": [],
+                        }
+                    else:
+                        request.status = "in_progress"
+                    return IntakeResult(request, False, event.id)
         try:
             created = await self._repo.create(
                 channel=payload.channel.value,
@@ -80,8 +165,11 @@ class IntakeService:
             )
         except IntegrityError:
             await self._session.rollback()
-            racer = await self._repo.get_by_idem_key(idem_key)
+            racer = await self._existing(idem_key)
             if racer is None:
                 raise
-            return IntakeResult(request=racer, is_new=False)
-        return IntakeResult(request=created, is_new=True)
+            return racer
+        event = (
+            await self._session.scalars(select(Event).where(Event.request_id == created.id))
+        ).one()
+        return IntakeResult(created, True, event.id)

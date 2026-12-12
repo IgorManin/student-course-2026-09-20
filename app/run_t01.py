@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 from typing import Any
+from uuid import UUID
 
 from httpx import ASGITransport, AsyncClient
 from psycopg import Error as CheckpointStorageError
@@ -20,20 +21,29 @@ from app.services.t01_workflow import CheckpointError, run_event
 
 
 async def submit(
-    text: str, message_id: str, *, client: LLMClient, t01_policy: bool = False
+    text: str,
+    message_id: str,
+    *,
+    client: LLMClient,
+    t01_policy: bool = False,
+    conversation_id: str | None = None,
 ) -> dict[str, Any]:
     async with AsyncClient(
         transport=ASGITransport(app=create_app()), base_url="http://local"
     ) as http:
         response = await http.post(
             "/requests",
-            headers={"X-API-Key": get_settings().api_keys[0]},
+            headers={
+                "X-API-Key": get_settings().api_keys[0],
+                **({"X-Conversation-ID": conversation_id} if conversation_id else {}),
+            },
             json={"channel": "form", "raw_text": text, "message_id": message_id},
         )
         response.raise_for_status()
     return await run_event(
         response.json()["id"],
         client=client,
+        event_id=UUID(response.json()["event_id"]),
         t01_policy=t01_policy,
         permissions=frozenset({"read_zone", "read_price", "create_ticket", "send_outbound"}),
     )
@@ -65,7 +75,11 @@ def public_result(result: dict[str, Any]) -> dict[str, Any]:
 async def run(args: argparse.Namespace) -> int:
     try:
         result = await submit(
-            args.text, args.message_id, client=get_llm_client(), t01_policy=args.t01_policy
+            args.text,
+            args.message_id,
+            client=get_llm_client(),
+            t01_policy=args.t01_policy,
+            conversation_id=getattr(args, "conversation_id", None),
         )
         print(json.dumps(public_result(result), ensure_ascii=False, indent=2))
         return 0 if result["status"] in ("done", "rejected") else 2
@@ -84,6 +98,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--text", required=True)
     parser.add_argument("--message-id", required=True)
+    parser.add_argument("--conversation-id", help="Stable dialogue ID from trusted channel adapter")
     parser.add_argument(
         "--t01-policy",
         action="store_true",

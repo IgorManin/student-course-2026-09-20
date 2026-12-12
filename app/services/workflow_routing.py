@@ -1,7 +1,8 @@
-"""Code-owned first-event routes; request checks remain the existing T01 validator."""
+"""Code-owned routes for requests, clarification and knowledge questions."""
 
 from typing import Any, Literal, TypedDict
 
+from app.services.dialogue import MAX_CLARIFY_ROUNDS
 from app.services.t01_components import decide
 
 
@@ -10,7 +11,7 @@ class Route(TypedDict):
     route_reason: str
     validation_outcome: str
     validation_reason: str
-    required_action: Literal["create_ticket", "send_reply", "reject", "escalate"]
+    required_action: Literal["create_ticket", "send_reply", "clarify", "reject", "escalate"]
 
 
 def decide_route(
@@ -21,9 +22,11 @@ def decide_route(
     classification_error: str | None = None,
     rag_answer: dict[str, Any] | None = None,
     rag_error: str | None = None,
+    missing: list[str] | None = None,
+    round_count: int = 0,
 ) -> Route:
     kind = classification.get("req_type")
-    action: Literal["create_ticket", "send_reply", "reject", "escalate"] = "escalate"
+    action: Literal["create_ticket", "send_reply", "clarify", "reject", "escalate"] = "escalate"
     decision, reason, outcome = "эскалация", "тип_не_подтверждён", "данных_нет"
     diagnostic = classification_error
     if kind == "спам":
@@ -55,6 +58,12 @@ def decide_route(
             outcome = "данных_нет:нет_в_прайсе"
         elif reason == "сумма_выше_порога":
             outcome = "ок:сумма_выше_порога"
+        elif missing and checks.get("check_price", {}).get("status") == "ok":
+            outcome = "need_info"
+            if round_count < MAX_CLARIFY_ROUNDS:
+                decision, reason, action = "уточнение", "нет_поля:адрес", "clarify"
+            else:
+                reason = "лимит_кругов"
     return Route(
         route_decision=decision,
         route_reason=reason,

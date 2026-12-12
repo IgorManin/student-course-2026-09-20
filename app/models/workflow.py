@@ -1,10 +1,20 @@
-"""Durable event, dialogue and local action journal for the first M6 path."""
+"""Durable events, ordered dialogue and local action journal for M6."""
 
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,7 +24,11 @@ from app.db.base import Base
 class Event(Base):
     __tablename__ = "workflow_events"
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
-    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"), unique=True)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"))
+    message_id: Mapped[UUID] = mapped_column(ForeignKey("messages.id"), unique=True)
+    idem_key: Mapped[str] = mapped_column(String(255), unique=True)
+    ordinal: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    __table_args__ = (UniqueConstraint("request_id", "ordinal", name="uq_events_request_ordinal"),)
     run_id: Mapped[UUID] = mapped_column(Uuid, default=uuid4, unique=True)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
@@ -27,6 +41,8 @@ class Message(Base):
     kind: Mapped[str] = mapped_column(String(32))
     idem_key: Mapped[str] = mapped_column(String(255), unique=True)
     text: Mapped[str] = mapped_column(String)
+    seq: Mapped[int] = mapped_column(BigInteger, Identity())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Action(Base):
