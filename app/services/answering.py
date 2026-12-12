@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
 from app.core.llm.base import LLMClient, LLMError, LLMResult
 from app.core.llm.factory import get_llm_client
+from app.models import KBChunk, KBDocument
+from app.services.indexing import available_chunks
 from app.services.llm_usage import record_llm_call
 from app.services.retrieval import AccessContext, Candidate, RetrievalFilters, retrieve
 
@@ -140,12 +144,129 @@ def validate_answer(decision: EvidenceDecision, chunks: list[Candidate]) -> Answ
     )
 
 
+async def verify_candidates(
+    session: AsyncSession,
+    chunks: list[Candidate],
+    *,
+    access_context: AccessContext,
+    lock: bool = False,
+) -> None:
+    """Reauthorize exact indexed snapshots without ranking or opening a transaction.
+
+    Callers own the session/transaction. Effect callers take document locks first,
+    matching the index publisher, then chunk locks in stable order. No external
+    model or embedding calls belong in that transaction.
+    """
+    try:
+        await _verify_candidates(session, chunks, access_context=access_context, lock=lock)
+    except SQLAlchemyError:
+        # Do not expose driver diagnostics or continue in the aborted transaction.
+        # The caller's session context must unwind before handling this error.
+        raise AnswerError("sources_database_unavailable") from None
+
+
+async def _verify_candidates(
+    session: AsyncSession,
+    chunks: list[Candidate],
+    *,
+    access_context: AccessContext,
+    lock: bool,
+) -> None:
+    if not isinstance(access_context, AccessContext):
+        raise ValueError("trusted_access_context_required")
+    if not chunks:
+        return
+    by_id = {chunk.chunk_id: chunk for chunk in chunks}
+    if len(by_id) != len(chunks) or any(
+        not chunk.content_hash or not chunk.embedding_fingerprint for chunk in chunks
+    ):
+        raise AnswerError("invalid_source_snapshot")
+    if lock:
+        await session.execute(
+            select(KBDocument.id)
+            .where(KBDocument.id.in_({chunk.doc_id for chunk in chunks}))
+            .order_by(KBDocument.id)
+            .with_for_update()
+        )
+        await session.execute(
+            select(KBChunk.id)
+            .where(KBChunk.chunk_uid.in_(by_id))
+            .order_by(KBChunk.id)
+            .with_for_update()
+        )
+    # Evaluate validity after acquiring locks, rather than at retrieval time.
+    as_of = datetime.now(UTC)
+    found: set[str] = set()
+    fingerprints = {chunk.embedding_fingerprint for chunk in chunks}
+    for fingerprint in sorted(value for value in fingerprints if value is not None):
+        statement = (
+            available_chunks(
+                as_of=as_of,
+                scope=access_context.scope,
+                embedding_fingerprint=fingerprint,
+            )
+            .where(KBChunk.chunk_uid.in_(by_id))
+            .add_columns(KBDocument.source_id, KBDocument.version)
+            .execution_options(populate_existing=True)
+        )
+        for row, source_id, version in (await session.execute(statement)).all():
+            previous = by_id.get(row.chunk_uid)
+            if previous is None:
+                raise AnswerError("sources_changed")
+            current = Candidate(
+                chunk_id=row.chunk_uid,
+                doc_id=row.doc_id,
+                source_id=source_id,
+                version=version,
+                section=row.section,
+                page=row.page,
+                section_refs=row.section_refs or [],
+                text=row.text,
+                score=previous.score,
+                content_hash=row.content_hash,
+                embedding_fingerprint=row.embedding_fingerprint,
+            )
+            if current != previous:
+                raise AnswerError("sources_changed")
+            found.add(previous.chunk_id)
+    if found != set(by_id):
+        raise AnswerError("sources_unavailable")
+
+
+async def verify_answer_sources(
+    session: AsyncSession,
+    chunks: list[Candidate],
+    sources: list[AnswerSource],
+    *,
+    access_context: AccessContext,
+    lock: bool = False,
+) -> None:
+    """Validate stored citations and reauthorize only their concrete source rows."""
+    checked = validate_answer(
+        EvidenceDecision(
+            decision="supported",
+            evidence=[Evidence(chunk_id=source.chunk_id, quote=source.quote) for source in sources],
+        ),
+        chunks,
+    )
+    if checked.sources != sources:
+        raise AnswerError("invalid_answer_sources")
+    cited_ids = {source.chunk_id for source in sources}
+    await verify_candidates(
+        session,
+        [chunk for chunk in chunks if chunk.chunk_id in cited_ids],
+        access_context=access_context,
+        lock=lock,
+    )
+
+
 async def answer(
     query: str,
     chunks: list[Candidate],
     *,
     client: LLMClient | None = None,
     request_id: str | None = None,
+    run_id: UUID | None = None,
     sessions: async_sessionmaker[AsyncSession] | None = None,
 ) -> Answer:
     """Internal API: chunks must be the current request's authorized retrieve result."""
@@ -209,6 +330,7 @@ async def answer(
                     model=model,
                     latency_ms=round((time.monotonic() - started) * 1000),
                     sessions=sessions,
+                    run_id=run_id,
                 )
             except (SQLAlchemyError, ValueError):
                 raise AnswerError("usage_record_failed") from None

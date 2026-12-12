@@ -28,7 +28,8 @@ def test_route_precedence(kind, priority, guard, reason, outcome, action):
         outcome,
         action,
     )
-    assert classification_branch({"classification": labels, "guardrail_reason": guard}) == "route"
+    expected = "retrieve" if kind == "вопрос" and priority and not guard else "route"
+    assert classification_branch({"classification": labels, "guardrail_reason": guard}) == expected
 
 
 def test_urgent_request_still_needs_checks():
@@ -49,3 +50,14 @@ def test_public_diagnostics_exclude_message_and_facts():
         }
     )
     assert result == {"status": "escalated"}
+
+
+def test_question_supported_route():
+    result = decide_route(
+        {"req_type": "вопрос", "priority": "средний"},
+        {},
+        rag_answer={"found": True, "sources": [{"chunk_id": "verified"}], "reason": "supported"},
+    )
+    assert result["required_action"] == "send_reply"
+    assert result["route_reason"] == "ответ_по_источникам"
+    assert result["validation_outcome"] == "ок:не_заявка"

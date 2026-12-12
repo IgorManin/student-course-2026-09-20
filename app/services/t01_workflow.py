@@ -1,4 +1,4 @@
-"""One first-event graph for T01, T02 and T04. Question handling awaits T03."""
+"""One first-event graph for T01–T04, using the existing M5 RAG boundary."""
 
 from __future__ import annotations
 
@@ -18,8 +18,10 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.llm.base import LLMClient, LLMError, LLMResult, tool_function
 from app.db.session import get_sessionmaker
-from app.models import Action, Escalation, Event, Message, Price, Request, Ticket
+from app.models import Action, Escalation, Event, LLMCall, Message, Price, Request, Ticket
+from app.services import answering, retrieval
 from app.services.llm_usage import record_llm_call
+from app.services.retrieval import AccessContext, Candidate
 from app.services.t01_components import (
     TOOLS,
     Classification,
@@ -31,7 +33,8 @@ from app.services.t01_components import (
 )
 from app.services.workflow_routing import Route, classification_branch, decide_route
 
-STATE_SCHEMA_VERSION = 2
+STATE_SCHEMA_VERSION = 3
+ANONYMOUS_ACCESS = AccessContext()
 
 
 class CheckpointError(ValueError):
@@ -65,7 +68,7 @@ class State(TypedDict, total=False):
     validation_outcome: str
     validation_reason: str
     validation_sources: list[dict[str, Any]]
-    required_action: Literal["create_ticket", "reject", "escalate"]
+    required_action: Literal["create_ticket", "send_reply", "reject", "escalate"]
     guardrail_reason: str
     classification_error: str
     escalation_id: str
@@ -73,6 +76,9 @@ class State(TypedDict, total=False):
     route_decision: str
     status: str
     policy: dict[str, Any]
+    candidates: list[dict[str, Any]]
+    rag_answer: dict[str, Any]
+    rag_error: str
 
 
 def apply_route(state: State, route: Route) -> None:
@@ -93,8 +99,51 @@ async def run_event(
     client: LLMClient,
     t01_policy: bool = False,
     permissions: frozenset[str] = frozenset(),
+    access_context: AccessContext = ANONYMOUS_ACCESS,
 ) -> dict[str, Any]:
+    if not isinstance(access_context, AccessContext):
+        raise ValueError("trusted_access_context_required")
     sessions = get_sessionmaker()
+
+    async def visible_result(value: dict[str, Any]) -> dict[str, Any]:
+        """Stored snapshots are evidence, never authority to disclose knowledge."""
+        result = {key: item for key, item in value.items() if key != "candidates"}
+        if "rag_answer" not in value and "candidates" not in value:
+            return result
+        try:
+            if value.get("rag_error"):
+                # Failed verification never exposes a prepared answer, even after
+                # the source recovers and a completed event is replayed.
+                raise answering.AnswerError("unconfirmed_answer")
+            evidence = answering.Answer.model_validate(value.get("rag_answer"))
+            chunks = [Candidate.model_validate(item) for item in value.get("candidates", [])]
+            if evidence.sources:
+                async with sessions() as session:
+                    await answering.verify_answer_sources(
+                        session, chunks, evidence.sources, access_context=access_context
+                    )
+        except (answering.AnswerError, ValidationError):
+            safe_keys = {
+                "request_id",
+                "event_id",
+                "run_id",
+                "message_id",
+                "state_schema_version",
+                "status",
+                "route_decision",
+                "route_reason",
+                "validation_outcome",
+                "validation_reason",
+                "required_action",
+                "steps",
+                "call_ids",
+                "action_ids",
+                "escalation_id",
+            }
+            result = {key: item for key, item in result.items() if key in safe_keys}
+            result["result_redacted"] = True
+        return result
+
     dsn = get_settings().database_url.replace("postgresql+asyncpg://", "postgresql://")
     # Session lock serializes a request without holding a SQL transaction across LLM calls.
     async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as lock:
@@ -105,7 +154,7 @@ async def run_event(
             if event is None or request is None:
                 raise ValueError("unknown_event")
             if event.result is not None:
-                return event.result
+                return await visible_result(event.result)
             initial: State = {
                 "request_id": request_id,
                 "event_id": str(event.id),
@@ -280,6 +329,132 @@ async def run_event(
                 )
             return state
 
+        async def retrieve(state: State) -> State:
+            try:
+                chunks = await retrieval.retrieve(state["context"], access_context=access_context)
+                state["candidates"] = [chunk.model_dump(mode="json") for chunk in chunks]
+            except retrieval.RetrievalError as exc:
+                state["rag_error"] = "retrieval_" + str(exc)
+                state["candidates"] = []
+            return state
+
+        async def answer(state: State) -> State:
+            if state.get("rag_error"):
+                return state
+            try:
+                chunks = [Candidate.model_validate(item) for item in state["candidates"]]
+                # A resumed retrieval checkpoint cannot confer access to the LLM.
+                async with sessions() as session:
+                    await answering.verify_candidates(
+                        session, chunks, access_context=access_context
+                    )
+                result = await answering.answer(
+                    state["context"],
+                    chunks,
+                    client=client,
+                    request_id=request_id,
+                    run_id=UUID(state["run_id"]),
+                    sessions=sessions,
+                )
+                state["rag_answer"] = result.model_dump(mode="json")
+            except answering.AnswerError as exc:
+                state["rag_error"] = str(exc)
+            finally:
+                # M5 owns accounting; reading its IDs must not record a second call.
+                async with sessions() as session:
+                    ids = await session.scalars(
+                        select(LLMCall.id)
+                        .where(
+                            LLMCall.request_id == request_id,
+                            LLMCall.run_id == UUID(state["run_id"]),
+                            LLMCall.step == "rag_answer",
+                        )
+                        .order_by(LLMCall.id)
+                    )
+                    state["call_ids"] = list(
+                        dict.fromkeys([*state["call_ids"], *(str(call_id) for call_id in ids)])
+                    )
+            return state
+
+        async def reply(state: State) -> State:
+            intent = f"answer:{state['event_id']}"
+            result = answering.Answer.model_validate(state["rag_answer"])
+            text = (
+                result.text
+                + "\n\nИсточники:\n"
+                + "\n".join(
+                    f"{source.source_id} (version={source.version}, chunk={source.chunk_id}"
+                    + (f", section={source.section}" if source.section else "")
+                    + ")"
+                    for source in result.sources
+                )
+            )
+            args = {"text": text, "sources": [s.model_dump() for s in result.sources]}
+            fingerprint = hashlib.sha256(canonical(args).encode()).hexdigest()
+            async with sessions() as session, session.begin():
+                action = await session.scalar(
+                    select(Action)
+                    .where(
+                        Action.request_id == request_id,
+                        Action.action_type == "reply",
+                        Action.logical_intent == intent,
+                    )
+                    .with_for_update()
+                )
+                if action is not None and action.fingerprint != fingerprint:
+                    raise ValueError("action_conflict")
+                # Recovery reads the journal before current permission/evidence checks.
+                # A later revocation redacts the return, not the historical local effect.
+                if action is None or action.status != "done":
+                    if "send_outbound" not in permissions:
+                        raise ValueError("action_denied")
+                    chunks = [Candidate.model_validate(item) for item in state["candidates"]]
+                    if not result.found or not result.sources:
+                        raise answering.AnswerError("missing_evidence")
+                    await answering.verify_answer_sources(
+                        session, chunks, result.sources, access_context=access_context, lock=True
+                    )
+                    if action is None:
+                        action = Action(
+                            id=uuid4(),
+                            request_id=request_id,
+                            run_id=UUID(state["run_id"]),
+                            action_type="reply",
+                            logical_intent=intent,
+                            idem_key=f"{request_id}:reply:{intent}",
+                            args=args,
+                            fingerprint=fingerprint,
+                            status="pending",
+                        )
+                        session.add(action)
+                        await session.flush()
+                    if action.fingerprint != fingerprint:
+                        raise ValueError("action_conflict")
+                    message = Message(
+                        request_id=request_id,
+                        direction="out",
+                        kind="reply",
+                        idem_key=f"{request_id}:reply:{action.id}",
+                        text=text,
+                    )
+                    session.add(message)
+                    await session.flush()
+                    action.status = "done"
+                    action.result = {"message_id": str(message.id), **args}
+                    await session.flush()
+                    await answering.verify_answer_sources(
+                        session, chunks, result.sources, access_context=access_context, lock=True
+                    )
+                if action.result is None:
+                    raise ValueError("missing_action_result")
+                action_id, action_result = str(action.id), dict(action.result)
+            state["action_ids"] = [action_id]
+            state["action_results"] = [
+                {"action_id": action_id, "type": "reply", "result": action_result}
+            ]
+            state["status"] = "done"
+            return state
+
         async def route(state: State) -> State:
             apply_route(
                 state,
@@ -288,11 +463,15 @@ async def run_event(
                     state["checks"],
                     guardrail_reason=state.get("guardrail_reason"),
                     classification_error=state.get("classification_error"),
+                    rag_answer=state.get("rag_answer"),
+                    rag_error=state.get("rag_error"),
                 ),
             )
             state["validation_sources"] = ([state["policy"]] if "policy" in state else []) + [
                 ref for check in state["checks"].values() for ref in check["source_refs"]
             ]
+            if state.get("rag_answer"):
+                state["validation_sources"] = state["rag_answer"]["sources"]
             return state
 
         async def finish(state: State) -> State:
@@ -402,6 +581,18 @@ async def run_event(
                 state["steps"] = [*state.get("steps", []), fn.__name__]
                 try:
                     return await fn(state)  # type: ignore[no-any-return]
+                except answering.AnswerError as exc:
+                    state["rag_error"] = str(exc)
+                    apply_route(
+                        state,
+                        decide_route(
+                            state.get("classification", {}),
+                            state["checks"],
+                            rag_error=state["rag_error"],
+                        ),
+                    )
+                    state["status"] = "escalated"
+                    return state
                 except (LLMError, ValueError, ValidationError, TimeoutError) as exc:
                     reason = exc.reason if isinstance(exc, LLMError) else str(exc)
                     # No provider diagnostics, prompts or raw validation payloads in the result.
@@ -436,6 +627,9 @@ async def run_event(
                 ("classify", classify),
                 ("extract", extract),
                 ("checks", checks),
+                ("retrieve", retrieve),
+                ("answer", answer),
+                ("reply", reply),
                 ("route", route),
                 ("act", act),
                 ("finish", finish),
@@ -446,18 +640,28 @@ async def run_event(
                 ("context", "classify"),
                 ("extract", "checks"),
                 ("checks", "route"),
+                ("retrieve", "answer"),
+                ("answer", "route"),
             ]:
                 builder.add_edge(a, b)
             builder.add_conditional_edges(
-                "classify", classification_branch, {"extract": "extract", "route": "route"}
+                "classify",
+                classification_branch,
+                {"extract": "extract", "retrieve": "retrieve", "route": "route"},
             )
             builder.add_conditional_edges(
                 "route",
                 lambda state: state["required_action"],
-                {"create_ticket": "act", "reject": "finish", "escalate": "finish"},
+                {
+                    "create_ticket": "act",
+                    "send_reply": "reply",
+                    "reject": "finish",
+                    "escalate": "finish",
+                },
             )
             builder.add_edge("finish", END)
             builder.add_edge("act", END)
+            builder.add_edge("reply", END)
             graph = builder.compile(checkpointer=saver)
             config: RunnableConfig = {
                 "configurable": {"thread_id": request_id},
@@ -534,4 +738,4 @@ async def run_event(
                     await session.flush()
                 result["escalation_id"] = str(escalation.id)
             event.result = result
-        return result
+        return await visible_result(result)

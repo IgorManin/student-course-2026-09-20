@@ -55,6 +55,10 @@ class Candidate(BaseModel):
     section_refs: list[dict[str, object]]
     text: str
     score: float  # cosine similarity = 1 - cosine distance; descending
+    # Optional for callers constructing legacy M5 candidates. SQL retrieval always
+    # supplies both; effects require them to bind evidence to its indexed version.
+    content_hash: str | None = None
+    embedding_fingerprint: str | None = None
 
 
 class RetrievalError(RuntimeError):
@@ -114,6 +118,8 @@ async def retrieve(
             eligible.c.page,
             eligible.c.section_refs,
             eligible.c.text,
+            eligible.c.content_hash,
+            eligible.c.embedding_fingerprint,
             (1 - distance).label("score"),
         )
         .order_by(distance, eligible.c.chunk_uid)

@@ -10,7 +10,7 @@ class Route(TypedDict):
     route_reason: str
     validation_outcome: str
     validation_reason: str
-    required_action: Literal["create_ticket", "reject", "escalate"]
+    required_action: Literal["create_ticket", "send_reply", "reject", "escalate"]
 
 
 def decide_route(
@@ -19,9 +19,11 @@ def decide_route(
     *,
     guardrail_reason: str | None = None,
     classification_error: str | None = None,
+    rag_answer: dict[str, Any] | None = None,
+    rag_error: str | None = None,
 ) -> Route:
     kind = classification.get("req_type")
-    action: Literal["create_ticket", "reject", "escalate"] = "escalate"
+    action: Literal["create_ticket", "send_reply", "reject", "escalate"] = "escalate"
     decision, reason, outcome = "эскалация", "тип_не_подтверждён", "данных_нет"
     diagnostic = classification_error
     if kind == "спам":
@@ -33,7 +35,16 @@ def decide_route(
     elif kind is None or classification.get("priority") is None:
         pass
     elif kind == "вопрос":
-        reason, diagnostic = "ответ_не_подтверждён", "question_branch_not_implemented"
+        reason = "ответ_не_подтверждён"
+        diagnostic = rag_error or (rag_answer or {}).get("reason", "no_evidence")
+        if not rag_error and rag_answer and rag_answer.get("found") and rag_answer.get("sources"):
+            decision, reason, outcome, action = (
+                "авто",
+                "ответ_по_источникам",
+                "ок:не_заявка",
+                "send_reply",
+            )
+            diagnostic = "supported"
     elif kind == "заявка":
         reason = decide(checks)
         if reason == "ок":
@@ -53,13 +64,13 @@ def decide_route(
     )
 
 
-def classification_branch(state: dict[str, Any]) -> Literal["extract", "route"]:
+def classification_branch(state: dict[str, Any]) -> Literal["extract", "retrieve", "route"]:
     labels = state.get("classification", {})
     if (
-        labels.get("req_type") == "заявка"
+        labels.get("req_type") in ("заявка", "вопрос")
         and labels.get("priority") is not None
         and not state.get("guardrail_reason")
         and not state.get("classification_error")
     ):
-        return "extract"
+        return "extract" if labels["req_type"] == "заявка" else "retrieve"
     return "route"

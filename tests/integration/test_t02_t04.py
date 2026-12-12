@@ -124,11 +124,18 @@ async def effect_counts(request_id):
         ("Какой срок гарантии?", "вопрос", "средний", "ответ_не_подтверждён"),
     ],
 )
-async def test_classification_variants(_clean_db, content, kind, priority, reason):
+async def test_classification_variants(_clean_db, monkeypatch, content, kind, priority, reason):
+    from tests.integration.test_indexing import FakeEmbedder
+
+    monkeypatch.setattr(retrieval, "get_embedder", FakeEmbedder)
     model = Classifier(kind, priority)
     result = await submit(content, "variant", client=model)
     assert result["route_reason"] == reason and model.calls == 1
-    assert result["steps"] == ["context", "classify", "route", "finish"]
+    assert result["steps"] == (
+        ["context", "classify", "retrieve", "answer", "route", "finish"]
+        if kind == "вопрос"
+        else ["context", "classify", "route", "finish"]
+    )
     assert await effect_counts(result["request_id"]) == {
         "tickets": 0,
         "actions": 0,
