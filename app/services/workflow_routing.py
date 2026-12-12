@@ -50,6 +50,8 @@ def decide_route(
             diagnostic = "supported"
     elif kind == "заявка":
         reason = decide(checks)
+        if reason == "ок" and missing:
+            reason = "проверка_недоступна"
         if reason == "ок":
             decision, outcome, action = "авто", "ок", "create_ticket"
         elif reason == "вне_зоны":

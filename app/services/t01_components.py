@@ -294,7 +294,10 @@ def decide(checks: dict[str, Any]) -> str:
     zone, price = checks.get("check_zone"), checks.get("check_price")
     if zone and zone["status"] == "ok" and not zone["data"]["active"]:
         return "вне_зоны"
-    if price and (price["status"] == "not_found" or not price["data"].get("active")):
+    if price and (
+        price["status"] == "not_found"
+        or (price["status"] == "ok" and not price["data"].get("active"))
+    ):
         return "нет_в_прайсе"
     if price and price["status"] == "ok" and Decimal(price["data"]["amount"]) > Decimal(15000):
         return "сумма_выше_порога"

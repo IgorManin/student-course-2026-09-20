@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 
+from app.api.routes import escalations as escalation_routes
 from app.api.routes import health as health_routes
 from app.api.routes import ping as ping_routes
 from app.api.routes import requests as request_routes
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(request_routes.router)
+    app.include_router(escalation_routes.router)
     app.include_router(health_routes.router)
     app.include_router(ping_routes.router)
     return app

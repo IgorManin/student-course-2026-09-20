@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Identity,
@@ -25,10 +26,21 @@ class Event(Base):
     __tablename__ = "workflow_events"
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     request_id: Mapped[str] = mapped_column(ForeignKey("requests.id"))
-    message_id: Mapped[UUID] = mapped_column(ForeignKey("messages.id"), unique=True)
+    message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id"), unique=True)
     idem_key: Mapped[str] = mapped_column(String(255), unique=True)
+    event_type: Mapped[str] = mapped_column(String(32), server_default="client_message")
+    operator_input: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     ordinal: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
-    __table_args__ = (UniqueConstraint("request_id", "ordinal", name="uq_events_request_ordinal"),)
+    __table_args__ = (
+        UniqueConstraint("request_id", "ordinal", name="uq_events_request_ordinal"),
+        CheckConstraint(
+            "(event_type='client_message' AND message_id IS NOT NULL "
+            "AND operator_input IS NULL) OR "
+            "(event_type='operator_decision' AND message_id IS NULL "
+            "AND operator_input IS NOT NULL)",
+            name="event_input_kind",
+        ),
+    )
     run_id: Mapped[UUID] = mapped_column(Uuid, default=uuid4, unique=True)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
@@ -85,6 +97,10 @@ class Escalation(Base):
     reason: Mapped[str] = mapped_column(String)
     state_schema_version: Mapped[int] = mapped_column(Integer)
     state_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    decision_event_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("workflow_events.id"), unique=True
+    )
+    decision_fingerprint: Mapped[str | None] = mapped_column(String(64))
     operator_decision: Mapped[str | None] = mapped_column(String)
     operator_patch: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     operator_reason: Mapped[str | None] = mapped_column(String)

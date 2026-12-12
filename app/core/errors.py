@@ -36,6 +36,11 @@ class Conflict(DomainError):
     code = "conflict"
 
 
+class Forbidden(DomainError):
+    status_code = 403
+    code = "forbidden"
+
+
 class Unauthorized(DomainError):
     status_code = 401
     code = "unauthorized"

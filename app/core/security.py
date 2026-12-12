@@ -15,7 +15,7 @@ import jwt
 from fastapi import Depends, Header
 
 from app.core.config import Settings, get_settings
-from app.core.errors import Unauthorized
+from app.core.errors import Forbidden, Unauthorized
 
 _ALGORITHM = "HS256"
 
@@ -34,14 +34,28 @@ def require_api_key(
 @dataclass(frozen=True)
 class Operator:
     subject: str
+    request_ids: frozenset[str] = frozenset()
+    kb_client_id: int | None = None
+
+    def authorize(self, request_id: str) -> None:
+        if "*" not in self.request_ids and request_id not in self.request_ids:
+            raise Forbidden("operator_scope_denied")
 
 
-def issue_operator_token(subject: str = "operator", *, settings: Settings | None = None) -> str:
+def issue_operator_token(
+    subject: str = "operator",
+    *,
+    settings: Settings | None = None,
+    request_ids: tuple[str, ...] = ("*",),
+    kb_client_id: int | None = None,
+) -> str:
     cfg = settings or get_settings()
     now = datetime.now(UTC)
     payload = {
         "sub": subject,
         "role": "operator",
+        "request_ids": list(request_ids),
+        "kb_client_id": kb_client_id,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=cfg.jwt_ttl_min)).timestamp()),
     }
@@ -67,4 +81,12 @@ def require_operator(
     subject = payload.get("sub")
     if not isinstance(subject, str) or not subject:
         raise Unauthorized("invalid token")
-    return Operator(subject=subject)
+    if payload.get("role") != "operator":
+        raise Forbidden("operator_role_required")
+    scopes = payload.get("request_ids", [])
+    identity = payload.get("kb_client_id")
+    if not isinstance(scopes, list) or not all(isinstance(s, str) and s for s in scopes):
+        raise Unauthorized("invalid_scope")
+    if identity is not None and (type(identity) is not int or identity <= 0):
+        raise Unauthorized("invalid_scope")
+    return Operator(subject=subject, request_ids=frozenset(scopes), kb_client_id=identity)

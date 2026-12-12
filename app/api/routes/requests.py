@@ -12,7 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Response, status
 
 from app.api.deps import IntakeServiceDep, ReadServiceDep
-from app.core.security import require_api_key, require_operator
+from app.core.security import Operator, require_api_key, require_operator
 from app.schemas.request import RequestCreate, RequestOut
 
 router = APIRouter(tags=["requests"])
@@ -51,8 +51,12 @@ async def create_request(
 @router.get(
     "/requests/{request_id}",
     response_model=RequestOut,
-    dependencies=[Depends(require_operator)],
 )
-async def get_request(request_id: str, service: ReadServiceDep) -> RequestOut:
+async def get_request(
+    request_id: str,
+    service: ReadServiceDep,
+    operator: Annotated[Operator, Depends(require_operator)],
+) -> RequestOut:
+    operator.authorize(request_id)
     obj = await service.get(request_id)
     return RequestOut.model_validate(obj)

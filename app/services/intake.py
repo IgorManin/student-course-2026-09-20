@@ -146,6 +146,7 @@ class IntakeService:
                             "event_id": str(event.id),
                             "run_id": str(event.run_id),
                             "status": "escalated",
+                            "history_only": True,
                             "route_decision": "эскалация",
                             "route_reason": request.route_reason or "у_оператора",
                             "action_ids": [],

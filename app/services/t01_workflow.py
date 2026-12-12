@@ -19,10 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.llm.base import LLMClient, LLMError, LLMResult, tool_function
 from app.db.session import get_sessionmaker
-from app.models import Action, Escalation, Event, LLMCall, Message, Price, Request, Ticket
+from app.models import Action, Client, Escalation, Event, LLMCall, Message, Price, Request, Ticket
 from app.services import answering, retrieval
 from app.services.actions import FaultHook, execute_outbound, reserve_action
-from app.services.dialogue import QUESTION, assemble, ground_dialogue
+from app.services.dialogue import MAX_CLARIFY_ROUNDS, QUESTION, assemble, ground_dialogue
 from app.services.llm_usage import record_llm_call
 from app.services.retrieval import AccessContext, Candidate
 from app.services.t01_components import (
@@ -36,7 +36,7 @@ from app.services.t01_components import (
 )
 from app.services.workflow_routing import Route, classification_branch, decide_route
 
-STATE_SCHEMA_VERSION = 4
+STATE_SCHEMA_VERSION = 5
 ANONYMOUS_ACCESS = AccessContext()
 
 
@@ -86,6 +86,8 @@ class State(TypedDict, total=False):
     candidates: list[dict[str, Any]]
     rag_answer: dict[str, Any]
     rag_error: str
+    operator_command: dict[str, Any]
+    return_question: str
 
 
 def apply_route(state: State, route: Route) -> None:
@@ -98,6 +100,50 @@ def apply_route(state: State, route: Route) -> None:
 
 def canonical(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+async def visible_workflow_result(
+    value: dict[str, Any],
+    access_context: AccessContext,
+) -> dict[str, Any]:
+    """Stored snapshots are evidence, never authority to disclose knowledge."""
+    sessions = get_sessionmaker()
+    result = {key: item for key, item in value.items() if key != "candidates"}
+    if not value.get("rag_answer") and not value.get("candidates") and not value.get("rag_error"):
+        return dict(value)
+    try:
+        if value.get("rag_error"):
+            # Failed verification never exposes a prepared answer, even after
+            # the source recovers and a completed event is replayed.
+            raise answering.AnswerError("unconfirmed_answer")
+        evidence = answering.Answer.model_validate(value.get("rag_answer"))
+        chunks = [Candidate.model_validate(item) for item in value.get("candidates", [])]
+        if evidence.sources:
+            async with sessions() as session:
+                await answering.verify_answer_sources(
+                    session, chunks, evidence.sources, access_context=access_context
+                )
+    except (answering.AnswerError, ValidationError):
+        safe_keys = {
+            "request_id",
+            "event_id",
+            "run_id",
+            "message_id",
+            "state_schema_version",
+            "status",
+            "route_decision",
+            "route_reason",
+            "validation_outcome",
+            "validation_reason",
+            "required_action",
+            "steps",
+            "call_ids",
+            "action_ids",
+            "escalation_id",
+        }
+        result = {key: item for key, item in result.items() if key in safe_keys}
+        result["result_redacted"] = True
+    return result
 
 
 async def run_event(
@@ -113,49 +159,6 @@ async def run_event(
     if not isinstance(access_context, AccessContext):
         raise ValueError("trusted_access_context_required")
     sessions = get_sessionmaker()
-
-    async def visible_result(value: dict[str, Any]) -> dict[str, Any]:
-        """Stored snapshots are evidence, never authority to disclose knowledge."""
-        result = {key: item for key, item in value.items() if key != "candidates"}
-        if (
-            not value.get("rag_answer")
-            and not value.get("candidates")
-            and not value.get("rag_error")
-        ):
-            return dict(value)
-        try:
-            if value.get("rag_error"):
-                # Failed verification never exposes a prepared answer, even after
-                # the source recovers and a completed event is replayed.
-                raise answering.AnswerError("unconfirmed_answer")
-            evidence = answering.Answer.model_validate(value.get("rag_answer"))
-            chunks = [Candidate.model_validate(item) for item in value.get("candidates", [])]
-            if evidence.sources:
-                async with sessions() as session:
-                    await answering.verify_answer_sources(
-                        session, chunks, evidence.sources, access_context=access_context
-                    )
-        except (answering.AnswerError, ValidationError):
-            safe_keys = {
-                "request_id",
-                "event_id",
-                "run_id",
-                "message_id",
-                "state_schema_version",
-                "status",
-                "route_decision",
-                "route_reason",
-                "validation_outcome",
-                "validation_reason",
-                "required_action",
-                "steps",
-                "call_ids",
-                "action_ids",
-                "escalation_id",
-            }
-            result = {key: item for key, item in result.items() if key in safe_keys}
-            result["result_redacted"] = True
-        return result
 
     dsn = get_settings().database_url.replace("postgresql+asyncpg://", "postgresql://")
     # Session lock serializes a request without holding a SQL transaction across LLM calls.
@@ -173,7 +176,7 @@ async def run_event(
             if event is None or request is None:
                 raise ValueError("unknown_event")
             if event.result is not None:
-                return await visible_result(event.result)
+                return await visible_workflow_result(event.result, access_context)
             initial: State = {
                 "request_id": request_id,
                 "event_id": str(event.id),
@@ -186,7 +189,9 @@ async def run_event(
                 "missing": [],
                 "checks": {},
                 "steps": [],
-                "message_id": str(event.message_id),
+                "message_id": str(event.message_id) if event.message_id else "",
+                "operator_command": event.operator_input or {},
+                "return_question": "",
                 "round_count": request.round_count,
                 "facts_version": event.ordinal,
                 "context": "",
@@ -516,6 +521,105 @@ async def run_event(
             state["status"] = "done"
             return state
 
+        async def operator_prepare(state: State) -> State:
+            command = state["operator_command"]
+            async with sessions() as session:
+                source = await session.get(Event, UUID(command["source_event_id"]))
+                if source is None or source.request_id != request_id or source.result is None:
+                    raise ValueError("operator_state_missing")
+                base = source.result
+                history = list(
+                    await session.scalars(
+                        select(Message)
+                        .where(Message.request_id == request_id)
+                        .order_by(Message.seq)
+                    )
+                )
+                state = {**state, **assemble(history)}
+                state["message_id"] = base.get("message_id", "")
+                state["classification"] = dict(base.get("classification", {}))
+                state["facts"] = dict(base.get("facts", {}))
+                state["policy"] = dict(base.get("policy", {}))
+                state["guardrail_reason"] = base.get("guardrail_reason", "")
+                if state["guardrail_reason"] in (
+                    "timeout",
+                    "check_unavailable",
+                    "time_preference_outside_t01",
+                ):
+                    state["guardrail_reason"] = ""
+                if state["guardrail_reason"] == "operator_review_new_message_required" and command[
+                    "decision"
+                ] in ("edit", "return"):
+                    state["guardrail_reason"] = ""
+                patch = command.get("patch") or {}
+                provenance = dict(state["facts"].get("operator_provenance", {}))
+                for name, value in patch.items():
+                    if name in ("req_type", "priority"):
+                        state["classification"][name] = value
+                    else:
+                        state["facts"][name] = value
+                    provenance[name] = {
+                        "source": "operator",
+                        "actor": command["actor"],
+                        "event_id": state["event_id"],
+                        "reason": command["reason"],
+                    }
+                state["facts"]["operator_provenance"] = provenance
+                state["facts"]["facts_version"] = state["facts_version"]
+                if "quantity" in patch:
+                    state["facts"]["quantity_evidence"] = provenance["quantity"]
+                if "service_code" in patch:
+                    price = await session.get(Price, patch["service_code"])
+                    state["facts"]["service"] = price.name if price else None
+                    state["facts"]["service_quote"] = None
+                if "contact" in patch:
+                    ids = list(
+                        await session.scalars(
+                            select(Client.client_id).where(Client.phone == patch["contact"])
+                        )
+                    )
+                    state["facts"]["client_candidates"] = ids
+                    # Matching a contact never modifies AccessContext.
+            if command["decision"] == "reject":
+                return state
+            if command.get("history_changed") and command["decision"] == "confirm":
+                state["guardrail_reason"] = "operator_review_new_message_required"
+            if state["classification"].get("req_type") == "заявка":
+                if not state["policy"].get("reviewed"):
+                    state["guardrail_reason"] = "explicit_reviewed_t01_policy_required"
+                facts = state["facts"]
+                state["missing"] = [
+                    name
+                    for name in ("service_code", "address", "contact", "district", "quantity")
+                    if not facts.get(name)
+                ]
+                if facts.get("preferred_time"):
+                    state["guardrail_reason"] = "time_preference_outside_t01"
+                queries = []
+                if facts.get("district"):
+                    queries.append(("check_zone", {"district": facts["district"]}))
+                if facts.get("service_code") and facts.get("quantity"):
+                    queries.append(
+                        (
+                            "check_price",
+                            {"service_code": facts["service_code"], "quantity": facts["quantity"]},
+                        )
+                    )
+                for name, args in queries:
+                    async with sessions() as session:
+                        observation = await read_check(session, name, args)
+                    state["checks"][name] = observation
+                    state["trace"].append(
+                        {
+                            "name": name,
+                            "args": args,
+                            "observation": observation,
+                            "facts_version": state["facts_version"],
+                            "source": "operator_revalidation",
+                        }
+                    )
+            return state
+
         async def route(state: State) -> State:
             apply_route(
                 state,
@@ -530,6 +634,49 @@ async def run_event(
                     round_count=state.get("round_count", 0),
                 ),
             )
+            command = state.get("operator_command", {})
+            if command.get("decision") == "reject":
+                apply_route(
+                    state,
+                    Route(
+                        route_decision="reject",
+                        route_reason="operator_reject",
+                        validation_outcome=state["validation_outcome"],
+                        validation_reason="operator_reject",
+                        required_action="reject",
+                    ),
+                )
+            elif command.get("decision") == "return":
+                forbidden = state.get("guardrail_reason") or state["route_reason"] in (
+                    "вне_зоны",
+                    "нет_в_прайсе",
+                    "сумма_выше_порога",
+                    "спам",
+                )
+                if not forbidden:
+                    if state["round_count"] >= MAX_CLARIFY_ROUNDS:
+                        apply_route(
+                            state,
+                            Route(
+                                route_decision="эскалация",
+                                route_reason="лимит_кругов",
+                                validation_outcome="need_info",
+                                validation_reason="лимит_кругов",
+                                required_action="escalate",
+                            ),
+                        )
+                    else:
+                        state["return_question"] = command["reason"]
+                        apply_route(
+                            state,
+                            Route(
+                                route_decision="уточнение",
+                                route_reason="operator_return",
+                                validation_outcome="need_info",
+                                validation_reason="operator_return",
+                                required_action="clarify",
+                            ),
+                        )
             state["validation_sources"] = ([state["policy"]] if state.get("policy") else []) + [
                 ref for check in state["checks"].values() for ref in check["source_refs"]
             ]
@@ -539,7 +686,8 @@ async def run_event(
 
         async def clarify(state: State) -> State:
             intent = f"clarify:{state['event_id']}"
-            args = {"text": QUESTION, "missing": state["missing"]}
+            question = state.get("return_question") or QUESTION
+            args = {"text": question, "missing": state["missing"]}
             fingerprint = hashlib.sha256(canonical(args).encode()).hexdigest()
             async with sessions() as session, session.begin():
                 action = await session.scalar(
@@ -573,12 +721,24 @@ async def run_event(
                 if action.fingerprint != fingerprint:
                     raise ValueError("action_conflict")
                 if action.status != "done":
+                    if "send_outbound" not in permissions:
+                        raise ValueError("action_denied")
+                    if state.get("operator_command"):
+                        if req.round_count >= MAX_CLARIFY_ROUNDS:
+                            raise ValueError("clarification_limit")
+                        for entry in state["trace"]:
+                            if "name" in entry:
+                                current_check = await read_check(
+                                    session, entry["name"], entry["args"], lock=True
+                                )
+                                if current_check != entry["observation"]:
+                                    raise ValueError("evidence_changed")
                     message = Message(
                         request_id=request_id,
                         direction="out",
                         kind="clarify",
                         idem_key=f"{request_id}:clarify:{action.id}",
-                        text=QUESTION,
+                        text=question,
                     )
                     session.add(message)
                     await session.flush()
@@ -586,6 +746,15 @@ async def run_event(
                     req.last_question_at = message.created_at
                     action.status = "done"
                     action.result = {"message_id": str(message.id), "round_count": req.round_count}
+                    await session.flush()
+                    if state.get("operator_command"):
+                        for entry in state["trace"]:
+                            if "name" in entry:
+                                current_check = await read_check(
+                                    session, entry["name"], entry["args"], lock=True
+                                )
+                                if current_check != entry["observation"]:
+                                    raise ValueError("evidence_changed")
                 if action.result is None:
                     raise ValueError("missing_action_result")
                 action_id, action_result = str(action.id), dict(action.result)
@@ -745,6 +914,7 @@ async def run_event(
             await saver.setup()
             builder = StateGraph(State)
             for name, fn in [
+                ("operator_prepare", operator_prepare),
                 ("context", context),
                 ("classify", classify),
                 ("extract", extract),
@@ -758,7 +928,23 @@ async def run_event(
                 ("finish", finish),
             ]:
                 builder.add_node(name, guarded(fn))
-            builder.add_edge(START, "context")
+            builder.add_conditional_edges(
+                START,
+                lambda state: "operator_prepare" if state.get("operator_command") else "context",
+                {"operator_prepare": "operator_prepare", "context": "context"},
+            )
+            builder.add_conditional_edges(
+                "operator_prepare",
+                lambda state: (
+                    "retrieve"
+                    if state.get("classification", {}).get("req_type") == "вопрос"
+                    and state.get("classification", {}).get("priority") is not None
+                    and not state.get("guardrail_reason")
+                    and state["operator_command"]["decision"] in ("confirm", "edit")
+                    else "route"
+                ),
+                {"retrieve": "retrieve", "route": "route"},
+            )
             for a, b in [
                 ("context", "classify"),
                 ("extract", "checks"),
@@ -809,11 +995,30 @@ async def run_event(
                                 Event.request_id == request_id, Event.ordinal == ordinal - 1
                             )
                         )
+                        saved = await session.scalar(
+                            select(Event).where(
+                                Event.request_id == request_id,
+                                Event.id == UUID(snapshot.values["event_id"]),
+                            )
+                        )
+                        gap = list(
+                            await session.scalars(
+                                select(Event).where(
+                                    Event.request_id == request_id,
+                                    Event.ordinal > (saved.ordinal if saved else 0),
+                                    Event.ordinal < ordinal,
+                                )
+                            )
+                        )
                     if (
-                        previous is None
+                        saved is None
+                        or saved.result is None
+                        or any(
+                            not item.result or not item.result.get("history_only") for item in gap
+                        )
+                        or previous is None
                         or previous.result is None
                         or snapshot.next
-                        or snapshot.values.get("event_id") != str(previous.id)
                         or snapshot.values.get("request_id") != request_id
                     ):
                         raise CheckpointError("checkpoint_identity_mismatch")
@@ -887,4 +1092,4 @@ async def run_event(
                     await session.flush()
                 result["escalation_id"] = str(escalation.id)
             event.result = result
-        return await visible_result(result)
+        return await visible_workflow_result(result, access_context)
