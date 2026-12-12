@@ -41,25 +41,6 @@ class PriceArgs(BaseModel):
     quantity: int = Field(gt=0, le=10000)
 
 
-TOOL_DEFINITIONS: list[tuple[str, str, type[BaseModel]]] = [
-    ("check_zone", "Проверить обслуживаемый район по SQL-справочнику.", ZoneArgs),
-    ("check_price", "Проверить цену и вычислить сумму по SQL-прайсу.", PriceArgs),
-]
-
-TOOLS: list[dict[str, Any]] = [
-    {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": schema.model_json_schema(),
-            "strict": True,
-        },
-    }
-    for name, description, schema in TOOL_DEFINITIONS
-]
-
-
 # Deliberately bounded T01 grammar, not a general Russian quantity parser.
 _COUNT_WORDS = {
     "один": 1,
@@ -262,6 +243,8 @@ async def read_check(
                 }
             ],
         }
+    if name != "check_price":
+        raise ValueError("tool_denied")
     stmt_price = select(Price).where(Price.code == args["service_code"])
     price = await session.scalar(stmt_price.with_for_update() if lock else stmt_price)
     if price is None:

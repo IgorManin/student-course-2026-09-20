@@ -48,7 +48,16 @@ async def submit(
         event_id=UUID(response.json()["event_id"]),
         t01_policy=t01_policy,
         fault_hook=fault_hook,
-        permissions=frozenset({"read_zone", "read_price", "create_ticket", "send_outbound"}),
+        permissions=frozenset(
+            {
+                "read_zone",
+                "read_price",
+                "lookup_client",
+                "search_knowledge",
+                "create_ticket",
+                "send_outbound",
+            }
+        ),
     )
 
 

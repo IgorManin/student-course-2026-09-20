@@ -30,6 +30,7 @@ class Event(Base):
     idem_key: Mapped[str] = mapped_column(String(255), unique=True)
     event_type: Mapped[str] = mapped_column(String(32), server_default="client_message")
     operator_input: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    execution_progress: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     ordinal: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     __table_args__ = (
         UniqueConstraint("request_id", "ordinal", name="uq_events_request_ordinal"),

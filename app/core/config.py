@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     db_pool_size: int = Field(default=5, alias="DB_POOL_SIZE", ge=1)
     db_max_overflow: int = Field(default=10, alias="DB_MAX_OVERFLOW", ge=0)
 
+    zone_transport: Literal["direct", "mcp"] = Field(default="direct", alias="ZONE_TRANSPORT")
+    read_tool_timeout: float = Field(default=5, gt=0, alias="READ_TOOL_TIMEOUT")
+    max_tool_proposals: int = Field(default=4, ge=1, le=4, alias="MAX_TOOL_PROPOSALS")
+    max_tool_calls: int = Field(default=5, ge=1, le=5, alias="MAX_TOOL_CALLS")
+    max_graph_steps: int = Field(default=16, ge=1, le=24, alias="MAX_GRAPH_STEPS")
+
     # Optional for the intake backend; required lazily when generation is requested.
     llm_provider: Literal["openai"] | None = Field(default=None, alias="LLM_PROVIDER")
     llm_model: str | None = Field(default=None, alias="LLM_MODEL")

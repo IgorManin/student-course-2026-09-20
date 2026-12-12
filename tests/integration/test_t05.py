@@ -73,7 +73,13 @@ class DialogueModel:
             json.loads(m["content"])["proposed_tool"] for m in messages if m["role"] == "assistant"
         }
         name = next(
-            (t["function"]["name"] for t in tools if t["function"]["name"] not in observed), None
+            (
+                t["function"]["name"]
+                for t in tools
+                if t["function"]["name"] in ("check_zone", "check_price")
+                and t["function"]["name"] not in observed
+            ),
+            None,
         )
         if name is None:
             return LLMResult(text="Проверки завершены.", **common)

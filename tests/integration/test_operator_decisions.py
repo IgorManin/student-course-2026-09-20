@@ -562,3 +562,31 @@ async def test_return_source_change_inside_effect_rolls_back_question(api, monke
         async with get_sessionmaker()() as session, session.begin():
             await session.execute(text("DROP TRIGGER revoke_on_operator_question ON messages"))
             await session.execute(text("DROP FUNCTION revoke_on_operator_question()"))
+
+
+@pytest.mark.parametrize("decision", ["confirm", "edit"])
+async def test_operator_zone_revalidation_uses_mcp(api, monkeypatch, decision):
+    from app.services import zone_mcp_client
+
+    old = await initial(monkeypatch)
+    original = zone_mcp_client.call_zone
+    calls = []
+
+    async def observed(args, **kwargs):
+        calls.append(args)
+        return await original(args, **kwargs)
+
+    monkeypatch.setattr(get_settings(), "zone_transport", "mcp")
+    monkeypatch.setattr(zone_mcp_client, "call_zone", observed)
+    extra = (
+        {"patch": {"address": "Колпино, ул. Новая 1", "district": "Колпино"}}
+        if decision == "edit"
+        else {}
+    )
+    response = await decide(api, old, (await card(api, old))["version"], decision, **extra)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert calls == [{"district": "Колпино" if decision == "edit" else "Приморский"}]
+    assert result["checks"]["check_zone"]["data"]["active"] == (decision == "confirm")
+    assert result["status"] == ("done" if decision == "confirm" else "escalated")
+    assert (await counts(old["request_id"]))["ticket"] == (1 if decision == "confirm" else 0)

@@ -24,6 +24,7 @@ dependencies = [
     "langgraph>=1,<2",
     "langgraph-checkpoint-postgres>=3,<4",
     "psycopg[binary,pool]>=3.2,<4",
+    "mcp==2.3.0",
 ]
 
 [dependency-groups]
