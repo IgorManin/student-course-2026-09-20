@@ -84,7 +84,11 @@ def _ground_request_replies(
         district = _DISTRICT_REPLY.fullmatch(clause)
         service = _SERVICE_ONLY.match(reply)
         fields: list[str]
-        if contact:
+        if clause.casefold() == "устранение течи":
+            if facts.service != "Устранение течи" or facts.service_quote != clause:
+                raise ValueError("facts_not_grounded")
+            fields = ["service", "service_quote"]
+        elif contact:
             if (
                 facts.contact != contact["contact"]
                 or not 7 <= len(re.sub(r"\D", "", contact["contact"])) <= 15
@@ -118,6 +122,9 @@ def _ground_request_replies(
                 raise ValueError("scope_change")
             supplied[field] = message["id"]
             original[field] = None
+    first_request = _REQUEST_CLAUSE.search(inputs[0]["text"])
+    if first_request and first_request["symptom"] and "service" in supplied:
+        original["service_quote"] = first_request["symptom"]
     base = grounded(Facts.model_validate(original), inputs[0]["text"], catalog)
     matches = [row for row in catalog if facts.service is not None and row["name"] == facts.service]
     if facts.service is not None and len(matches) != 1:
@@ -130,6 +137,8 @@ def _ground_request_replies(
         "facts_version": len(inputs),
         "quantity_evidence": quantity_evidence,
         "selected_slot": base.get("selected_slot"),
+        "service_ambiguous": base.get("service_ambiguous", False) and not facts.service,
+        "initial_service_quote": base.get("service_quote"),
         "field_message_ids": {
             name: supplied.get(name, inputs[0]["id"])
             for name in ("service", "address", "district", "contact", "quantity")
@@ -203,9 +212,9 @@ def insufficiency(facts: dict[str, Any]) -> tuple[list[str], list[str]]:
     missing = [
         label
         for field, label in (("service", "услуга"), ("address", "адрес"), ("contact", "контакт"))
-        if not facts.get(field)
+        if not facts.get(field) and not (field == "service" and facts.get("service_ambiguous"))
     ]
-    reasons = []
+    reasons = ["service_ambiguous"] if facts.get("service_ambiguous") else []
     if facts.get("address") and not facts.get("district"):
         reasons.append("район")
     if facts.get("service_code") and facts.get("quantity") is None:
@@ -215,6 +224,9 @@ def insufficiency(facts: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def clarification_question(reason: str) -> str:
     return {
+        "уточнить:service_ambiguous": (
+            "Уточните, какая услуга нужна в связи с протечкой под раковиной."
+        ),
         "нет_поля:услуга": "Уточните, какая услуга вам нужна.",
         "нет_поля:адрес": QUESTION,
         "нет_поля:контакт": "Укажите контактный телефон для связи.",

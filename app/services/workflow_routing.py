@@ -3,7 +3,7 @@
 from typing import Any, Literal, TypedDict
 
 from app.services.dialogue import MAX_CLARIFY_ROUNDS
-from app.services.t01_components import CALCULABLE_UNITS, decide
+from app.services.t01_components import CLARIFIABLE_UNITS, decide
 
 
 class Route(TypedDict):
@@ -28,6 +28,7 @@ def decide_route(
     round_count: int = 0,
     clarification_reasons: list[str] | None = None,
     silence_expired: bool = False,
+    regulation_confirmed: bool = True,
 ) -> Route:
     # Volume is client-resolvable only after a usable unit price was obtained (§9).
     price = checks.get("check_price", {})
@@ -35,7 +36,7 @@ def decide_route(
         r
         for r in (clarification_reasons or [])
         if r != "объём"
-        or (price.get("status") == "ok" and price.get("data", {}).get("unit") in CALCULABLE_UNITS)
+        or (price.get("status") == "ok" and price.get("data", {}).get("unit") in CLARIFIABLE_UNITS)
     ]
     kind = classification.get("req_type")
     action: Literal[
@@ -83,6 +84,8 @@ def decide_route(
                     if missing
                     else "уточнить:" + (clarification_reasons or [])[0]
                 )
+        elif reason == "ок" and not regulation_confirmed:
+            reason = "проверка_недоступна:регламент"
         elif reason == "ок":
             decision, outcome, action = "авто", "ок", "create_ticket"
         else:

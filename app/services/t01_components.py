@@ -133,7 +133,8 @@ def confirm_quantity(facts: Facts, text: str) -> dict[str, Any]:
 # Full clause boundaries exclude negated, quoted, conditional and corrected fields.
 _REQUEST_CLAUSE = re.compile(
     r"(?:^|(?<=[.!?;\n]))\s*"
-    r"(?:(?P<service_quote>(?:замените|заменить)\s+смеситель)|нужна\s+помощь)"
+    r"(?:(?P<service_quote>(?:замените|заменить)\s+смеситель|замена смесителя|"
+    r"устранение течи|генеральная уборка)|(?P<symptom>капает под раковиной)|нужна\s+помощь)"
     r"\s+по\s+адресу\s+"
     r"(?P<address>(?:ул\.|улица)\s+(?P<street>[а-яёa-z]+(?:-[а-яёa-z]+)*),\s*"
     r"(?:д\.|дом)\s*[1-9][0-9]*(?:[а-яёa-z]|/[1-9][0-9]*)?,\s*"
@@ -177,6 +178,17 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
     request = requests[0]
     contact = contacts[0] if contacts else None
     district = request["district"]
+    quote = request["service_quote"]
+    canonical = None
+    if quote:
+        phrase = " ".join(quote.casefold().split())
+        catalog_name = (
+            "замена смесителя" if phrase in {"замените смеситель", "заменить смеситель"} else phrase
+        )
+        names = [row["name"] for row in catalog if (row["name"] or "").casefold() == catalog_name]
+        if len(names) != 1:
+            raise ValueError("service_or_quantity_unconfirmed")
+        canonical = names[0]
     if (
         _AMBIGUOUS_NAME.search(request["street"])
         or (district and _AMBIGUOUS_NAME.search(district))
@@ -188,8 +200,8 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
             district,
             re.sub(r"\s+район$", "", district, flags=re.IGNORECASE) if district else None,
         )
-        or facts.service_quote != request["service_quote"]
-        or facts.service != ("Замена смесителя" if request["service_quote"] else None)
+        or facts.service_quote != (quote or request["symptom"])
+        or facts.service != canonical
     ):
         raise ValueError("facts_not_grounded")
     matches = [r for r in catalog if facts.service is not None and r["name"] == facts.service]
@@ -214,6 +226,7 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
             raise ValueError("quantity_context_unconfirmed")
     return {
         **facts.model_dump(),
+        "service_ambiguous": bool(request["symptom"]),
         "service_code": matches[0]["code"] if matches else None,
         "facts_version": 1,
         "quantity_evidence": evidence,
@@ -223,6 +236,7 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
 
 # Quantity grounding supports a count of individual service units only.
 CALCULABLE_UNITS = frozenset({"услуга", "шт", "шт."})
+CLARIFIABLE_UNITS = CALCULABLE_UNITS | {"м²"}
 
 
 async def read_check(
@@ -270,7 +284,7 @@ async def read_check(
             "unit": price.unit,
             "quantity": args["quantity"],
             "amount": str(price.price * args["quantity"])
-            if args["quantity"] is not None and price.unit in CALCULABLE_UNITS
+            if price.active and args["quantity"] is not None and price.unit in CALCULABLE_UNITS
             else None,
         },
         "source_refs": [

@@ -13,6 +13,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -30,6 +31,7 @@ from app.services.dialogue import (
 )
 from app.services.llm_usage import record_llm_call
 from app.services.read_dispatch import TOOLS, dispatch_read, validate_proposal
+from app.services.request_validation import regulation, validate
 from app.services.retrieval import AccessContext, Candidate
 from app.services.scheduling import reschedule_requested, schedule_slot, selected_slot, slot_reply
 from app.services.t01_components import (
@@ -82,6 +84,7 @@ class State(TypedDict, total=False):
     validation_outcome: str
     validation_reason: str
     validation_sources: list[dict[str, Any]]
+    validation: dict[str, Any]
     required_action: Literal[
         "create_ticket", "send_reply", "clarify", "reject", "escalate", "schedule_slot"
     ]
@@ -224,6 +227,7 @@ async def run_event(
                 "facts": {},
                 "policy": {},
                 "validation_sources": [],
+                "validation": {},
                 "candidates": [],
                 "rag_answer": {},
                 "rag_error": "",
@@ -326,12 +330,39 @@ async def run_event(
             return state
 
         async def extract(state: State) -> State:
-            if not t01_policy:
+            try:
+                async with sessions() as session:
+                    rows = (await session.scalars(select(Price).order_by(Price.code))).all()
+            except SQLAlchemyError:
+                # The catalogue is needed even before a tool can be proposed.
+                apply_route(
+                    state,
+                    Route(
+                        route_decision="эскалация",
+                        route_reason="проверка_недоступна:прайс",
+                        validation_outcome="данных_нет",
+                        validation_reason="проверка_недоступна:прайс",
+                        required_action="escalate",
+                    ),
+                )
+                state["validation"] = {
+                    "outcome": "данных_нет",
+                    "reason": state["route_reason"],
+                    "sources": [],
+                    "checks": {
+                        "price": {
+                            "value": "unknown",
+                            "reason": "catalog_unavailable",
+                            "sources": [],
+                        }
+                    },
+                    "clarification_reasons": [],
+                }
+                return state
+            if not rows and not t01_policy:
+                # An unseeded installation has neither a catalogue nor a fixture grant.
                 raise ValueError("explicit_reviewed_t01_policy_required")
-            state["policy"] = POLICY
-            async with sessions() as session:
-                rows = (await session.scalars(select(Price).order_by(Price.code))).all()
-                catalog = [{"code": p.code, "name": p.name, "unit": p.unit} for p in rows]
+            catalog = [{"code": p.code, "name": p.name, "unit": p.unit} for p in rows]
             result = await call(
                 state,
                 "extract",
@@ -340,6 +371,8 @@ async def run_event(
                         "role": "system",
                         "content": "Извлеки только явно сообщённые факты. service — "
                         "точное название подходящей услуги из каталога, иначе null. "
+                        "Для симптома без однозначной услуги оставь service=null и "
+                        "сохрани симптом дословно в service_quote. "
                         "address, contact, "
                         "district, service_quote и quantity_quote — дословные цитаты клиента; "
                         "quantity — явно названное количество. "
@@ -359,6 +392,15 @@ async def run_event(
             state["facts"]["facts_version"] = state["facts_version"]
             state["missing"], state["clarification_reasons"] = insufficiency(state["facts"])
             state["facts"]["origin_message_id"] = state["message_id"]
+            if (
+                t01_policy
+                and state["facts"].get("service_code") == "SRV-1007"
+                and state["facts"].get("service") == "Замена смесителя"
+                and (state["facts"].get("service_quote") or "")
+                .casefold()
+                .startswith(("замените ", "заменить "))
+            ):
+                state["policy"] = POLICY
             return state
 
         async def checks(state: State) -> State:
@@ -724,6 +766,7 @@ async def run_event(
                     price = await session.get(Price, patch["service_code"])
                     state["facts"]["service"] = price.name if price else None
                     state["facts"]["service_quote"] = None
+                    state["facts"]["service_ambiguous"] = False
                 if "contact" in patch:
                     ids = list(
                         await session.scalars(
@@ -737,8 +780,8 @@ async def run_event(
             if command.get("history_changed") and command["decision"] == "confirm":
                 state["guardrail_reason"] = "operator_review_new_message_required"
             if state["classification"].get("req_type") == "заявка":
-                if not state["policy"].get("reviewed"):
-                    state["guardrail_reason"] = "explicit_reviewed_t01_policy_required"
+                if state["facts"].get("service_code") != "SRV-1007":
+                    state["policy"] = {}
                 facts = state["facts"]
                 state["missing"], state["clarification_reasons"] = insufficiency(facts)
                 if facts.get("preferred_time"):
@@ -777,20 +820,46 @@ async def run_event(
             return state
 
         async def route(state: State) -> State:
-            apply_route(
-                state,
-                decide_route(
-                    state.get("classification", {}),
-                    state["checks"],
-                    guardrail_reason=state.get("guardrail_reason"),
-                    classification_error=state.get("classification_error"),
-                    rag_answer=state.get("rag_answer"),
-                    rag_error=state.get("rag_error"),
-                    missing=state.get("missing"),
-                    clarification_reasons=state.get("clarification_reasons"),
-                    round_count=state.get("round_count", 0),
-                ),
-            )
+            if state.get("validation") and not state["facts"]:
+                return state
+            if state["classification"].get("req_type") == "заявка" and state["facts"]:
+                facts = state["facts"]
+                if state.get("policy") != POLICY:
+                    try:
+                        async with sessions() as session:
+                            state["policy"] = await regulation(session, permissions)
+                    except SQLAlchemyError:
+                        state["policy"] = {}
+                client_lookup = state["checks"].get("lookup_client")
+                if not client_lookup and facts.get("contact"):
+                    async with sessions() as session:
+                        client_lookup = await dispatch_read(
+                            session,
+                            "lookup_client",
+                            {"contact": facts["contact"]},
+                            facts=facts,
+                            permissions=permissions,
+                            access_context=access_context,
+                        )
+                validation = validate({**state, "client_lookup": client_lookup})
+                apply_route(state, validation.pop("route"))
+                state["validation"] = validation
+                state["validation_sources"] = validation["sources"]
+            else:
+                apply_route(
+                    state,
+                    decide_route(
+                        state.get("classification", {}),
+                        state["checks"],
+                        guardrail_reason=state.get("guardrail_reason"),
+                        classification_error=state.get("classification_error"),
+                        rag_answer=state.get("rag_answer"),
+                        rag_error=state.get("rag_error"),
+                        missing=state.get("missing"),
+                        clarification_reasons=state.get("clarification_reasons"),
+                        round_count=state.get("round_count", 0),
+                    ),
+                )
             command = state.get("operator_command", {})
             if command.get("decision") == "reject":
                 apply_route(
@@ -834,9 +903,6 @@ async def run_event(
                                 required_action="clarify",
                             ),
                         )
-            state["validation_sources"] = ([state["policy"]] if state.get("policy") else []) + [
-                ref for check in state["checks"].values() for ref in check["source_refs"]
-            ]
             if state.get("rag_answer"):
                 state["validation_sources"] = state["rag_answer"]["sources"]
             return state
@@ -844,6 +910,11 @@ async def run_event(
         async def clarify(state: State) -> State:
             intent = f"clarify:{state['event_id']}"
             question = state.get("return_question") or clarification_question(state["route_reason"])
+            if (
+                state["route_reason"] == "уточнить:объём"
+                and state["checks"]["check_price"]["data"]["unit"] == "м²"
+            ):
+                question = "Укажите площадь в квадратных метрах."
             args = {"text": question, "missing": state["missing"]}
             fingerprint = hashlib.sha256(canonical(args).encode()).hexdigest()
             async with sessions() as session, session.begin():
@@ -1044,6 +1115,11 @@ async def run_event(
             slot = fields.get("selected_slot")
 
             async def verify_evidence(session: AsyncSession) -> None:
+                if state["policy"] != POLICY and (
+                    not state["policy"]
+                    or await regulation(session, permissions, lock=True) != state["policy"]
+                ):
+                    raise ValueError("evidence_changed")
                 for entry in state["trace"]:
                     if entry.get("name") in ("check_zone", "check_price"):
                         current = await read_check(session, entry["name"], entry["args"], lock=True)
