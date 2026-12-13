@@ -62,12 +62,91 @@ def assemble(messages: list[Message]) -> DialogueContext:
     }
 
 
+_DISTRICT_REPLY = re.compile(r"(?P<district>[а-яёa-z][а-яёa-z -]*?)\s+район", re.IGNORECASE)
+
+
+def _ground_request_replies(
+    facts: Facts, inputs: list[dict[str, str]], catalog: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Validate additive replies against their own source, then revalidate the first input.
+
+    Removing reply-supplied fields from the candidate lets the original grounder
+    prove they really were absent. Corrections, duplicate fields and unconsumed
+    prose fail closed; an LLM cannot replace any fact from the original message.
+    """
+    original = facts.model_dump()
+    supplied: dict[str, str] = {}
+    quantity_evidence = None
+    for message in inputs[1:]:
+        reply = message["text"].strip()
+        clause = reply.removesuffix(".").strip()
+        contact = _CONTACT_CLAUSE.fullmatch(clause)
+        district = _DISTRICT_REPLY.fullmatch(clause)
+        service = _SERVICE_ONLY.match(reply)
+        fields: list[str]
+        if contact:
+            if (
+                facts.contact != contact["contact"]
+                or not 7 <= len(re.sub(r"\D", "", contact["contact"])) <= 15
+            ):
+                raise ValueError("facts_not_grounded")
+            fields = ["contact"]
+        elif district:
+            if _AMBIGUOUS_NAME.search(district["district"]) or facts.district not in (
+                district["district"],
+                district["district"] + " район",
+            ):
+                raise ValueError("facts_not_grounded")
+            fields = ["district"]
+        elif service or _COUNT_CLAUSE.fullmatch(clause):
+            fields = []
+            remainder = reply
+            if service:
+                if facts.service != "Замена смесителя" or facts.service_quote != service["service"]:
+                    raise ValueError("facts_not_grounded")
+                fields.extend(["service", "service_quote"])
+                remainder = reply[service.end() :].strip()
+            if remainder:
+                if not _COUNT_CLAUSE.fullmatch(remainder.removesuffix(".").strip()):
+                    raise ValueError("scope_change")
+                quantity_evidence = {**confirm_quantity(facts, reply), "message_id": message["id"]}
+                fields.extend(["quantity", "quantity_quote"])
+        else:
+            raise ValueError("scope_change")
+        for field in fields:
+            if field in supplied:
+                raise ValueError("scope_change")
+            supplied[field] = message["id"]
+            original[field] = None
+    base = grounded(Facts.model_validate(original), inputs[0]["text"], catalog)
+    matches = [row for row in catalog if facts.service is not None and row["name"] == facts.service]
+    if facts.service is not None and len(matches) != 1:
+        raise ValueError("service_or_quantity_unconfirmed")
+    if quantity_evidence is None and base["quantity_evidence"]:
+        quantity_evidence = {**base["quantity_evidence"], "message_id": inputs[0]["id"]}
+    return {
+        **facts.model_dump(),
+        "service_code": matches[0]["code"] if matches else None,
+        "facts_version": len(inputs),
+        "quantity_evidence": quantity_evidence,
+        "field_message_ids": {
+            name: supplied.get(name, inputs[0]["id"])
+            for name in ("service", "address", "district", "contact", "quantity")
+            if getattr(facts, name) is not None
+        },
+    }
+
+
 def ground_dialogue(
     facts: Facts, inputs: list[dict[str, str]], catalog: list[dict[str, Any]]
 ) -> dict[str, Any]:
     first = inputs[0]["text"]
-    if len(inputs) == 1 and _REQUEST_CLAUSE.search(first):
-        return grounded(facts, first, catalog)
+    if _REQUEST_CLAUSE.search(first):
+        return (
+            grounded(facts, first, catalog)
+            if len(inputs) == 1
+            else _ground_request_replies(facts, inputs, catalog)
+        )
     service = _SERVICE_ONLY.match(first)
     contacts = list(_CONTACT_CLAUSE.finditer(first))
     if service is None or len(contacts) != 1 or len(inputs) > 2:
@@ -117,3 +196,27 @@ def ground_dialogue(
             for name in ("service", "quantity", "contact", "address", "district")
         },
     }
+
+
+def insufficiency(facts: dict[str, Any]) -> tuple[list[str], list[str]]:
+    missing = [
+        label
+        for field, label in (("service", "услуга"), ("address", "адрес"), ("contact", "контакт"))
+        if not facts.get(field)
+    ]
+    reasons = []
+    if facts.get("address") and not facts.get("district"):
+        reasons.append("район")
+    if facts.get("service_code") and facts.get("quantity") is None:
+        reasons.append("объём")
+    return missing, reasons
+
+
+def clarification_question(reason: str) -> str:
+    return {
+        "нет_поля:услуга": "Уточните, какая услуга вам нужна.",
+        "нет_поля:адрес": QUESTION,
+        "нет_поля:контакт": "Укажите контактный телефон для связи.",
+        "уточнить:район": "Уточните район указанного адреса.",
+        "уточнить:объём": "Укажите количество смесителей, которые нужно заменить.",
+    }[reason]

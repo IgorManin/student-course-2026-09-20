@@ -77,8 +77,8 @@ class PriceData(BaseModel):
     source_version: str | None
     price: str = Field(pattern=r"^[0-9]+(?:\.[0-9]+)?$")
     unit: str | None
-    quantity: int = Field(gt=0)
-    amount: str = Field(pattern=r"^[0-9]+(?:\.[0-9]+)?$")
+    quantity: int | None = Field(gt=0)
+    amount: str | None = Field(pattern=r"^[0-9]+(?:\.[0-9]+)?$")
 
 
 class ClientData(BaseModel):

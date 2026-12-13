@@ -21,7 +21,13 @@ from app.db.session import get_sessionmaker
 from app.models import Action, Client, Escalation, Event, LLMCall, Message, Price, Request, Ticket
 from app.services import answering, retrieval
 from app.services.actions import FaultHook, execute_outbound, reserve_action
-from app.services.dialogue import MAX_CLARIFY_ROUNDS, QUESTION, assemble, ground_dialogue
+from app.services.dialogue import (
+    MAX_CLARIFY_ROUNDS,
+    assemble,
+    clarification_question,
+    ground_dialogue,
+    insufficiency,
+)
 from app.services.llm_usage import record_llm_call
 from app.services.read_dispatch import TOOLS, dispatch_read, validate_proposal
 from app.services.retrieval import AccessContext, Candidate
@@ -33,7 +39,7 @@ from app.services.t01_components import (
 )
 from app.services.workflow_routing import Route, classification_branch, decide_route
 
-STATE_SCHEMA_VERSION = 6
+STATE_SCHEMA_VERSION = 7
 ANONYMOUS_ACCESS = AccessContext()
 
 
@@ -66,6 +72,7 @@ class State(TypedDict, total=False):
     trace: list[dict[str, Any]]
     call_ids: list[str]
     missing: list[str]
+    clarification_reasons: list[str]
     action_results: list[dict[str, Any]]
     action_ids: list[str]
     route_reason: str
@@ -191,6 +198,7 @@ async def run_event(
                 "action_ids": [],
                 "action_results": [],
                 "missing": [],
+                "clarification_reasons": [],
                 "checks": {},
                 "steps": [],
                 "message_id": str(event.message_id) if event.message_id else "",
@@ -341,9 +349,7 @@ async def run_event(
                 else ground_dialogue(parsed, state["client_messages"], catalog)
             )
             state["facts"]["facts_version"] = state["facts_version"]
-            state["missing"] = [
-                name for name in ("address", "district") if not state["facts"].get(name)
-            ]
+            state["missing"], state["clarification_reasons"] = insufficiency(state["facts"])
             state["facts"]["origin_message_id"] = state["message_id"]
             return state
 
@@ -440,7 +446,11 @@ async def run_event(
                         tools=[
                             tool
                             for tool in TOOLS
-                            if tool["function"]["name"] != "check_zone" or facts.get("district")
+                            if (tool["function"]["name"] != "check_zone" or facts.get("district"))
+                            and (
+                                tool["function"]["name"] != "check_price"
+                                or facts.get("service_code")
+                            )
                         ],
                         reserved_call_id=call_id,
                     )
@@ -495,7 +505,7 @@ async def run_event(
                         )
                         proposal["status"] = observation["status"]
                         if observation["status"] == "unavailable":
-                            raise ValueError("check_unavailable")
+                            loop["finished"] = True
                         messages.extend(
                             [
                                 {
@@ -722,17 +732,13 @@ async def run_event(
                 if not state["policy"].get("reviewed"):
                     state["guardrail_reason"] = "explicit_reviewed_t01_policy_required"
                 facts = state["facts"]
-                state["missing"] = [
-                    name
-                    for name in ("service_code", "address", "contact", "district", "quantity")
-                    if not facts.get(name)
-                ]
+                state["missing"], state["clarification_reasons"] = insufficiency(facts)
                 if facts.get("preferred_time"):
                     state["guardrail_reason"] = "time_preference_outside_t01"
                 queries = []
                 if facts.get("district"):
                     queries.append(("check_zone", {"district": facts["district"]}))
-                if facts.get("service_code") and facts.get("quantity"):
+                if facts.get("service_code"):
                     queries.append(
                         (
                             "check_price",
@@ -773,6 +779,7 @@ async def run_event(
                     rag_answer=state.get("rag_answer"),
                     rag_error=state.get("rag_error"),
                     missing=state.get("missing"),
+                    clarification_reasons=state.get("clarification_reasons"),
                     round_count=state.get("round_count", 0),
                 ),
             )
@@ -828,7 +835,7 @@ async def run_event(
 
         async def clarify(state: State) -> State:
             intent = f"clarify:{state['event_id']}"
-            question = state.get("return_question") or QUESTION
+            question = state.get("return_question") or clarification_question(state["route_reason"])
             args = {"text": question, "missing": state["missing"]}
             fingerprint = hashlib.sha256(canonical(args).encode()).hexdigest()
             async with sessions() as session, session.begin():

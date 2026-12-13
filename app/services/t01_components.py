@@ -38,7 +38,7 @@ class ZoneArgs(BaseModel):
 class PriceArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     service_code: str = Field(min_length=1, max_length=100)
-    quantity: int = Field(gt=0, le=10000)
+    quantity: int | None = Field(gt=0, le=10000)
 
 
 # Deliberately bounded T01 grammar, not a general Russian quantity parser.
@@ -132,11 +132,12 @@ def confirm_quantity(facts: Facts, text: str) -> dict[str, Any]:
 # Full clause boundaries exclude negated, quoted, conditional and corrected fields.
 _REQUEST_CLAUSE = re.compile(
     r"(?:^|(?<=[.!?;\n]))\s*"
-    r"(?P<service_quote>(?:замените|заменить)\s+смеситель)\s+по\s+адресу\s+"
+    r"(?:(?P<service_quote>(?:замените|заменить)\s+смеситель)|нужна\s+помощь)"
+    r"\s+по\s+адресу\s+"
     r"(?P<address>(?:ул\.|улица)\s+(?P<street>[а-яёa-z]+(?:-[а-яёa-z]+)*),\s*"
     r"(?:д\.|дом)\s*[1-9][0-9]*(?:[а-яёa-z]|/[1-9][0-9]*)?,\s*"
-    r"(?:кв\.|квартира)\s*[1-9][0-9]*)\s*,\s*"
-    r"(?P<district>[а-яёa-z][а-яёa-z -]*?\s+район)\s*(?=[.!;\n]|$)",
+    r"(?:кв\.|квартира)\s*[1-9][0-9]*)(?:\s*,\s*"
+    r"(?P<district>[а-яёa-z][а-яёa-z -]*?\s+район))?\s*(?=[.!;\n]|$)",
     re.IGNORECASE,
 )
 # Reserved discourse words cannot be accepted as part of a street/district name.
@@ -169,36 +170,40 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
     """Confirm supported field semantics from source spans, independently of LLM labels."""
     requests = list(_REQUEST_CLAUSE.finditer(text))
     contacts = list(_CONTACT_CLAUSE.finditer(text))
-    if len(requests) != 1 or len(contacts) != 1:
+    if len(requests) != 1 or len(contacts) > 1:
         raise ValueError("facts_not_grounded")
-    request, contact = requests[0], contacts[0]
+    request = requests[0]
+    contact = contacts[0] if contacts else None
+    district = request["district"]
     if (
         _AMBIGUOUS_NAME.search(request["street"])
-        or _AMBIGUOUS_NAME.search(request["district"])
+        or (district and _AMBIGUOUS_NAME.search(district))
         or facts.address != request["address"]
-        or facts.contact != contact["contact"]
-        or not 7 <= len(re.sub(r"\D", "", contact["contact"])) <= 15
+        or facts.contact != (contact["contact"] if contact else None)
+        or (contact and not 7 <= len(re.sub(r"\D", "", contact["contact"])) <= 15)
         or facts.district
         not in (
-            request["district"],
-            re.sub(r"\s+район$", "", request["district"], flags=re.IGNORECASE),
+            district,
+            re.sub(r"\s+район$", "", district, flags=re.IGNORECASE) if district else None,
         )
         or facts.service_quote != request["service_quote"]
-        or facts.service != "Замена смесителя"
+        or facts.service != ("Замена смесителя" if request["service_quote"] else None)
     ):
         raise ValueError("facts_not_grounded")
-    matches = [r for r in catalog if r["name"] == facts.service]
-    if len(matches) != 1 or facts.quantity is None or facts.quantity <= 0:
+    matches = [r for r in catalog if facts.service is not None and r["name"] == facts.service]
+    if facts.service is not None and len(matches) != 1:
         raise ValueError("service_or_quantity_unconfirmed")
     if facts.preferred_time is not None:
         raise ValueError("time_preference_outside_t01")
-    evidence = confirm_quantity(facts, text)
+    evidence = confirm_quantity(facts, text) if facts.quantity is not None else None
+    if facts.quantity is None and facts.quantity_quote is not None:
+        raise ValueError("quantity_unconfirmed")
     # Account for the entire source. Ignoring unmatched sentences would silently
     # discard corrections such as "Или два" or "Нет, количество пока не знаю".
     remaining = list(text)
-    spans = [request.span(), contact.span()]
+    spans = [request.span()] + ([contact.span()] if contact else [])
     for clause in re.finditer(r"[^.!?;\n]+", text):
-        if _COUNT_CLAUSE.fullmatch(clause.group()):
+        if facts.quantity is not None and _COUNT_CLAUSE.fullmatch(clause.group()):
             spans.append(clause.span())
     for start, end in spans:
         remaining[start:end] = " " * (end - start)
@@ -209,10 +214,14 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
             raise ValueError("quantity_context_unconfirmed")
     return {
         **facts.model_dump(),
-        "service_code": matches[0]["code"],
+        "service_code": matches[0]["code"] if matches else None,
         "facts_version": 1,
         "quantity_evidence": evidence,
     }
+
+
+# Quantity grounding supports a count of individual service units only.
+CALCULABLE_UNITS = frozenset({"услуга", "шт", "шт."})
 
 
 async def read_check(
@@ -259,7 +268,9 @@ async def read_check(
             "price": str(price.price),
             "unit": price.unit,
             "quantity": args["quantity"],
-            "amount": str(price.price * args["quantity"]),
+            "amount": str(price.price * args["quantity"])
+            if args["quantity"] is not None and price.unit in CALCULABLE_UNITS
+            else None,
         },
         "source_refs": [
             {
@@ -282,8 +293,15 @@ def decide(checks: dict[str, Any]) -> str:
         or (price["status"] == "ok" and not price["data"].get("active"))
     ):
         return "нет_в_прайсе"
-    if price and price["status"] == "ok" and Decimal(price["data"]["amount"]) > Decimal(15000):
+    if (
+        price
+        and price["status"] == "ok"
+        and price["data"].get("amount") is not None
+        and Decimal(price["data"]["amount"]) > Decimal(15000)
+    ):
         return "сумма_выше_порога"
     if not zone or not price or zone["status"] != "ok" or price["status"] != "ok":
         return "проверка_недоступна"
+    if price["data"].get("amount") is None:
+        return "проверка_недоступна:сумма"
     return "ок"

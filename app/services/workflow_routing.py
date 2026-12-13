@@ -3,7 +3,7 @@
 from typing import Any, Literal, TypedDict
 
 from app.services.dialogue import MAX_CLARIFY_ROUNDS
-from app.services.t01_components import decide
+from app.services.t01_components import CALCULABLE_UNITS, decide
 
 
 class Route(TypedDict):
@@ -24,7 +24,17 @@ def decide_route(
     rag_error: str | None = None,
     missing: list[str] | None = None,
     round_count: int = 0,
+    clarification_reasons: list[str] | None = None,
+    silence_expired: bool = False,
 ) -> Route:
+    # Volume is client-resolvable only after a usable unit price was obtained (§9).
+    price = checks.get("check_price", {})
+    clarification_reasons = [
+        r
+        for r in (clarification_reasons or [])
+        if r != "объём"
+        or (price.get("status") == "ok" and price.get("data", {}).get("unit") in CALCULABLE_UNITS)
+    ]
     kind = classification.get("req_type")
     action: Literal["create_ticket", "send_reply", "clarify", "reject", "escalate"] = "escalate"
     decision, reason, outcome = "эскалация", "тип_не_подтверждён", "данных_нет"
@@ -50,22 +60,47 @@ def decide_route(
             diagnostic = "supported"
     elif kind == "заявка":
         reason = decide(checks)
-        if reason == "ок" and missing:
-            reason = "проверка_недоступна"
-        if reason == "ок":
-            decision, outcome, action = "авто", "ок", "create_ticket"
-        elif reason == "вне_зоны":
+        if reason == "вне_зоны":
             outcome = "правило_не_выполнено:вне_зоны"
         elif reason == "нет_в_прайсе":
             outcome = "данных_нет:нет_в_прайсе"
         elif reason == "сумма_выше_порога":
             outcome = "ок:сумма_выше_порога"
-        elif missing and checks.get("check_price", {}).get("status") == "ok":
+        elif missing or clarification_reasons:
             outcome = "need_info"
-            if round_count < MAX_CLARIFY_ROUNDS:
-                decision, reason, action = "уточнение", "нет_поля:адрес", "clarify"
-            else:
+            if silence_expired:
+                reason = "молчание"
+            elif round_count >= MAX_CLARIFY_ROUNDS:
                 reason = "лимит_кругов"
+            else:
+                decision, action = "уточнение", "clarify"
+                reason = (
+                    "нет_поля:" + missing[0]
+                    if missing
+                    else "уточнить:" + (clarification_reasons or [])[0]
+                )
+        elif reason == "ок":
+            decision, outcome, action = "авто", "ок", "create_ticket"
+        else:
+            unavailable = next(
+                (
+                    label
+                    for name, label in (("check_zone", "зона"), ("check_price", "прайс"))
+                    if checks.get(name, {}).get("status") != "ok"
+                ),
+                "сумма",
+            )
+            reason = "проверка_недоступна:" + unavailable
+    if reason in ("вне_зоны", "нет_в_прайсе", "сумма_выше_порога") and (
+        missing or clarification_reasons
+    ):
+        diagnostic = ";".join(
+            [
+                reason,
+                *("нет_поля:" + field for field in (missing or [])),
+                *("уточнить:" + item for item in clarification_reasons),
+            ]
+        )
     return Route(
         route_decision=decision,
         route_reason=reason,

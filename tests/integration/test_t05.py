@@ -156,7 +156,7 @@ async def test_t05_restart_new_intent_and_duplicate(session, monkeypatch, branch
     model = DialogueModel()
     first = await submit(FIRST, "e1", client=model, t01_policy=True, conversation_id="t05")
     assert first["status"] == "need_info" and first["round_count"] == 1
-    assert first["missing"] == ["address", "district"]
+    assert first["missing"] == ["адрес"]
     assert "check_zone" not in first["checks"]
     assert first["checks"]["check_price"]["data"]["amount"] == "2500.00"
     before = await counters()
