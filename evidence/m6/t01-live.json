@@ -1,0 +1,180 @@
+{
+    "trace": [
+        {
+            "args": {
+                "district": "Приморский район"
+            },
+            "name": "check_zone",
+            "call_id": "1a07e92a-5dbf-43cf-adae-a29ca86a2281",
+            "observation": {
+                "data": {
+                    "active": true,
+                    "district": "приморский",
+                    "source_version": "zones-1"
+                },
+                "reason": null,
+                "status": "ok",
+                "source_refs": [
+                    {
+                        "key": "приморский",
+                        "row": 10,
+                        "hash": "757bd6cab3d598bd5e9c0e0d1ad05502da84f2224903905e4ba4282b4e20f180",
+                        "table": "service_zones",
+                        "version": "zones-1"
+                    }
+                ]
+            },
+            "facts_version": 1
+        },
+        {
+            "args": {
+                "quantity": 1,
+                "service_code": "SRV-1007"
+            },
+            "name": "check_price",
+            "call_id": "ffda6d4d-f341-466b-8815-63cf5fd8163e",
+            "observation": {
+                "data": {
+                    "unit": "услуга",
+                    "price": "2500.00",
+                    "active": true,
+                    "amount": "2500.00",
+                    "quantity": 1,
+                    "service_code": "SRV-1007",
+                    "source_version": "price-1"
+                },
+                "reason": null,
+                "status": "ok",
+                "source_refs": [
+                    {
+                        "key": "SRV-1007",
+                        "row": 1,
+                        "hash": "c5b51b3f1b9e33f821049b6eff5cff2ce6fd87f136fa939fd7e44cfeea108648",
+                        "table": "price",
+                        "version": "price-1"
+                    }
+                ]
+            },
+            "facts_version": 1
+        },
+        {
+            "call_id": "1d86e717-e08e-4f69-aa41-f5e36aba8934",
+            "finished": true
+        }
+    ],
+    "run_id": "aa1ce341-bc3f-40f9-a26b-e802ac875b27",
+    "status": "done",
+    "actions": [
+        {
+            "kind": "confirm",
+            "result": {
+                "text": "Заявка c5f9e4ac-837a-4236-b44e-39505fc4990e принята. Замена смесителя: 2500.00 ₽. Время выезда не назначено.",
+                "message_id": "b389609f-a22e-46ed-94a3-26b740363ed1"
+            },
+            "status": "done",
+            "idem_key": "REQ-2026-0001:confirm:ticket_confirm:c5f9e4ac-837a-4236-b44e-39505fc4990e",
+            "action_id": "ff7c2b4e-2161-461e-99ca-50334fd32e3d"
+        },
+        {
+            "kind": "create_ticket",
+            "result": {
+                "ticket_id": "c5f9e4ac-837a-4236-b44e-39505fc4990e"
+            },
+            "status": "done",
+            "idem_key": "REQ-2026-0001:create_ticket:initial",
+            "action_id": "e6add52e-af9c-4e0b-a982-a674fb24e59e"
+        }
+    ],
+    "tickets": [
+        {
+            "slot": null,
+            "fields": {
+                "address": "ул. Учебная, д. 10, кв. 2",
+                "contact": "+7 921 000-11-22",
+                "service": "Замена смесителя",
+                "district": "Приморский район",
+                "quantity": 1,
+                "service_code": "SRV-1007",
+                "facts_version": 1,
+                "selected_slot": null,
+                "service_quote": "Замените смеситель",
+                "preferred_time": null,
+                "quantity_quote": "Один смеситель",
+                "origin_message_id": "814f53c3-3505-4556-b549-76d0c9413589",
+                "quantity_evidence": {
+                    "text": "Один смеситель",
+                    "value": 1,
+                    "method": "t01_quantity_clause_v1",
+                    "end_char": 114,
+                    "start_char": 100
+                }
+            },
+            "status": "created",
+            "ticket_id": "c5f9e4ac-837a-4236-b44e-39505fc4990e"
+        }
+    ],
+    "event_id": "8bff15cd-db70-42a9-9b52-7606e7ba248f",
+    "outgoing": [
+        {
+            "kind": "confirm",
+            "text": "Заявка c5f9e4ac-837a-4236-b44e-39505fc4990e принята. Замена смесителя: 2500.00 ₽. Время выезда не назначено.",
+            "idem_key": "REQ-2026-0001:confirm:ff7c2b4e-2161-461e-99ca-50334fd32e3d",
+            "message_id": "b389609f-a22e-46ed-94a3-26b740363ed1"
+        }
+    ],
+    "llm_calls": [
+        {
+            "step": "classify",
+            "error": null,
+            "model": "gpt-5.4-mini-2026-03-17",
+            "call_id": "fb0e50d4-baa9-47d4-a0cd-a33647a3ba0d",
+            "prompt_version": "t01-v1"
+        },
+        {
+            "step": "extract",
+            "error": null,
+            "model": "gpt-5.4-mini-2026-03-17",
+            "call_id": "5daf5200-5715-449b-9d33-40a46dafa635",
+            "prompt_version": "t01-v1"
+        },
+        {
+            "step": "read_tools",
+            "error": null,
+            "model": "gpt-5.4-mini-2026-03-17",
+            "call_id": "1a07e92a-5dbf-43cf-adae-a29ca86a2281",
+            "prompt_version": "t01-v1"
+        },
+        {
+            "step": "read_tools",
+            "error": null,
+            "model": "gpt-5.4-mini-2026-03-17",
+            "call_id": "ffda6d4d-f341-466b-8815-63cf5fd8163e",
+            "prompt_version": "t01-v1"
+        },
+        {
+            "step": "read_tools",
+            "error": null,
+            "model": "gpt-5.4-mini-2026-03-17",
+            "call_id": "1d86e717-e08e-4f69-aa41-f5e36aba8934",
+            "prompt_version": "t01-v1"
+        }
+    ],
+    "request_id": "REQ-2026-0001",
+    "route_reason": "ок",
+    "state_version": 8,
+    "executed_reads": 2,
+    "route_decision": "авто",
+    "tool_proposals": [
+        {
+            "name": "check_zone",
+            "status": "ok",
+            "call_id": "1a07e92a-5dbf-43cf-adae-a29ca86a2281"
+        },
+        {
+            "name": "check_price",
+            "status": "ok",
+            "call_id": "ffda6d4d-f341-466b-8815-63cf5fd8163e"
+        }
+    ],
+    "tool_selection_llm_calls": 3
+}
