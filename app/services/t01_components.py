@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Price, ServiceZone
 from app.services.reference_import import normalize_district
+from app.services.scheduling import ground_time
 
 
 class Classification(BaseModel):
@@ -168,6 +169,7 @@ _INDEPENDENT_QUESTION = re.compile(
 
 def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str, Any]:
     """Confirm supported field semantics from source spans, independently of LLM labels."""
+    text, slot = ground_time(facts.preferred_time, text)
     requests = list(_REQUEST_CLAUSE.finditer(text))
     contacts = list(_CONTACT_CLAUSE.finditer(text))
     if len(requests) != 1 or len(contacts) > 1:
@@ -193,8 +195,6 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
     matches = [r for r in catalog if facts.service is not None and r["name"] == facts.service]
     if facts.service is not None and len(matches) != 1:
         raise ValueError("service_or_quantity_unconfirmed")
-    if facts.preferred_time is not None:
-        raise ValueError("time_preference_outside_t01")
     evidence = confirm_quantity(facts, text) if facts.quantity is not None else None
     if facts.quantity is None and facts.quantity_quote is not None:
         raise ValueError("quantity_unconfirmed")
@@ -217,6 +217,7 @@ def grounded(facts: Facts, text: str, catalog: list[dict[str, Any]]) -> dict[str
         "service_code": matches[0]["code"] if matches else None,
         "facts_version": 1,
         "quantity_evidence": evidence,
+        "selected_slot": slot,
     }
 
 

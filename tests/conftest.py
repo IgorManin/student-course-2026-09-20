@@ -66,7 +66,7 @@ async def _clean_db(_schema: None) -> AsyncIterator[None]:
         await conn.execute(
             sa.text(
                 "TRUNCATE TABLE escalations, actions, tickets, messages, workflow_events, "
-                "llm_calls, requests, clients, price, "
+                "llm_calls, requests, clients, price, slots, "
                 "service_zones, kb_chunks, kb_documents"
             )
         )

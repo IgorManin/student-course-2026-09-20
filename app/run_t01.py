@@ -55,6 +55,7 @@ async def submit(
                 "lookup_client",
                 "search_knowledge",
                 "create_ticket",
+                "schedule_slot",
                 "send_outbound",
             }
         ),

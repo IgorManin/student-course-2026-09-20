@@ -129,6 +129,7 @@ def _ground_request_replies(
         "service_code": matches[0]["code"] if matches else None,
         "facts_version": len(inputs),
         "quantity_evidence": quantity_evidence,
+        "selected_slot": base.get("selected_slot"),
         "field_message_ids": {
             name: supplied.get(name, inputs[0]["id"])
             for name in ("service", "address", "district", "contact", "quantity")

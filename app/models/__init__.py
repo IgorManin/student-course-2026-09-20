@@ -6,6 +6,7 @@ from app.models.knowledge import KBChunk, KBDocument
 from app.models.llm_call import LLMCall
 from app.models.reference import Client, Price, ServiceZone
 from app.models.request import Request
+from app.models.slot import Slot
 
 __all__ = [
     "Action",
@@ -19,6 +20,7 @@ __all__ = [
     "Price",
     "Request",
     "ServiceZone",
+    "Slot",
     "Ticket",
 ]
 

@@ -20,7 +20,7 @@ from app.core.llm.base import LLMClient, LLMError, LLMResult, tool_function
 from app.db.session import get_sessionmaker
 from app.models import Action, Client, Escalation, Event, LLMCall, Message, Price, Request, Ticket
 from app.services import answering, retrieval
-from app.services.actions import FaultHook, execute_outbound, reserve_action
+from app.services.actions import EvidenceCheck, FaultHook, execute_outbound, reserve_action
 from app.services.dialogue import (
     MAX_CLARIFY_ROUNDS,
     assemble,
@@ -31,15 +31,17 @@ from app.services.dialogue import (
 from app.services.llm_usage import record_llm_call
 from app.services.read_dispatch import TOOLS, dispatch_read, validate_proposal
 from app.services.retrieval import AccessContext, Candidate
+from app.services.scheduling import reschedule_requested, schedule_slot, selected_slot, slot_reply
 from app.services.t01_components import (
     Classification,
     Facts,
+    decide,
     grounded,
     read_check,
 )
 from app.services.workflow_routing import Route, classification_branch, decide_route
 
-STATE_SCHEMA_VERSION = 7
+STATE_SCHEMA_VERSION = 8
 ANONYMOUS_ACCESS = AccessContext()
 
 
@@ -60,6 +62,7 @@ class State(TypedDict, total=False):
     event_id: str
     run_id: str
     message_id: str
+    existing_ticket_id: str
     state_schema_version: int
     context: str
     classification_text: str
@@ -79,7 +82,9 @@ class State(TypedDict, total=False):
     validation_outcome: str
     validation_reason: str
     validation_sources: list[dict[str, Any]]
-    required_action: Literal["create_ticket", "send_reply", "clarify", "reject", "escalate"]
+    required_action: Literal[
+        "create_ticket", "send_reply", "clarify", "reject", "escalate", "schedule_slot"
+    ]
     guardrail_reason: str
     classification_error: str
     escalation_id: str
@@ -203,6 +208,9 @@ async def run_event(
                 "steps": [],
                 "message_id": str(event.message_id) if event.message_id else "",
                 "operator_command": event.operator_input or {},
+                "existing_ticket_id": str(event.related_ticket_id)
+                if event.related_ticket_id
+                else "",
                 "return_question": "",
                 "tool_proposals": [],
                 "tool_proposals_count": 0,
@@ -919,12 +927,121 @@ async def run_event(
             state["status"] = "rejected" if state["required_action"] == "reject" else "escalated"
             return state
 
+        async def book(
+            state: State, ticket_id: str, slot: str, verify: EvidenceCheck
+        ) -> dict[str, Any]:
+            sources = [m for m in state["client_messages"] if selected_slot(m["text"]) == slot]
+            if not sources:
+                raise ValueError("slot_choice_unconfirmed")
+            async with sessions() as session, session.begin():
+                action = await schedule_slot(
+                    UUID(ticket_id),
+                    slot,
+                    session=session,
+                    request_id=request_id,
+                    run_id=UUID(state["run_id"]),
+                    message_id=UUID(sources[-1]["id"]),
+                    permissions=permissions,
+                    verify=verify,
+                )
+                item: dict[str, Any] = {
+                    "action_id": str(action.id),
+                    "type": "schedule_slot",
+                    "result": dict(action.result or {}),
+                }
+                error = action.error if action.status != "done" else None
+                if fault_hook and not error:
+                    await fault_hook("before_slot_commit")
+            state["action_ids"].append(item["action_id"])
+            state["action_results"].append(item)
+            if error:
+                raise ValueError(error)
+            if fault_hook:
+                await fault_hook("after_slot_commit")
+            return item
+
+        async def schedule_existing(state: State) -> State:
+            if reschedule_requested(state["client_messages"][-1]["text"]):
+                raise ValueError("slot_reschedule_requested")
+            slot = slot_reply(state["client_messages"][-1]["text"])
+            if slot is None:
+                raise ValueError("slot_choice_unconfirmed")
+            async with sessions() as session:
+                ticket = await session.get(Ticket, UUID(state["existing_ticket_id"]))
+                if ticket is None:
+                    raise ValueError("ticket_not_found")
+                state["facts"] = dict(ticket.fields)
+
+            async def verify(session: AsyncSession) -> None:
+                if not {"read_zone", "read_price", "schedule_slot"} <= permissions:
+                    raise ValueError("action_denied")
+                facts = state["facts"]
+                checks = {
+                    "check_zone": await read_check(
+                        session, "check_zone", {"district": facts["district"]}, lock=True
+                    ),
+                    "check_price": await read_check(
+                        session,
+                        "check_price",
+                        {"service_code": facts["service_code"], "quantity": facts["quantity"]},
+                        lock=True,
+                    ),
+                }
+                if decide(checks) != "ок":
+                    raise ValueError("evidence_changed")
+                state["checks"] = checks
+
+            booked = await book(state, state["existing_ticket_id"], slot, verify)
+            async with sessions() as session, session.begin():
+                owner = await session.get(Action, UUID(booked["action_id"]))
+                if owner is None:
+                    raise ValueError("missing_action_result")
+                # A first booking after an earlier ticket confirmation needs its
+                # own receipt. A replay owned by an older run sends nothing.
+                if owner.run_id == UUID(state["run_id"]):
+                    result = booked["result"]
+                    receipt = await execute_outbound(
+                        session,
+                        request_id=request_id,
+                        run_id=UUID(state["run_id"]),
+                        kind="confirm",
+                        intent=f"slot_confirm:{state['existing_ticket_id']}",
+                        args={
+                            "ticket_id": state["existing_ticket_id"],
+                            "text": f"Забронирован {result['slot']}, {result['starts_at']}, "
+                            f"мастер {result['master_id']}.",
+                        },
+                        permissions=permissions,
+                        verify=verify,
+                    )
+                    state["action_ids"].append(str(receipt.id))
+                    state["action_results"].append(
+                        {
+                            "action_id": str(receipt.id),
+                            "type": "confirm",
+                            "result": dict(receipt.result or {}),
+                        }
+                    )
+            apply_route(
+                state,
+                Route(
+                    route_decision="авто",
+                    route_reason="ок",
+                    validation_outcome="ок",
+                    validation_reason="ок",
+                    required_action="schedule_slot",
+                ),
+            )
+            state["status"] = "done"
+            return state
+
         async def act(state: State) -> State:
             if state["route_decision"] != "авто":
                 state["status"] = "escalated"
                 return state
             fields = state["facts"]
             run_id = UUID(state["run_id"])
+            slot = fields.get("selected_slot")
 
             async def verify_evidence(session: AsyncSession) -> None:
                 for entry in state["trace"]:
@@ -935,7 +1052,8 @@ async def run_event(
 
             if fault_hook:
                 await fault_hook("before_ticket")
-            # Commit 1: ticket + its done journal + the stable pending confirm ID.
+            # Commit 1: the original ticket and its journal. The no-slot T09
+            # path also reserves its confirm here, preserving that boundary.
             async with sessions() as session, session.begin():
                 ticket_action = await reserve_action(
                     session,
@@ -966,25 +1084,48 @@ async def run_event(
                     f"{state['checks']['check_price']['data']['amount']} ₽. "
                     "Время выезда не назначено.",
                 }
-                confirm = await reserve_action(
-                    session,
-                    request_id=request_id,
-                    run_id=run_id,
-                    kind="confirm",
-                    intent=intent,
-                    args=args,
-                )
                 ticket_result: dict[str, Any] = {
                     "action_id": str(ticket_action.id),
                     "type": "create_ticket",
                     "result": dict(ticket_action.result),
                 }
-                confirm_id = confirm.id
-            state["action_ids"] = [ticket_result["action_id"], str(confirm_id)]
+                confirm_id = None
+                if not slot:
+                    confirm = await reserve_action(
+                        session,
+                        request_id=request_id,
+                        run_id=run_id,
+                        kind="confirm",
+                        intent=intent,
+                        args=args,
+                    )
+                    confirm_id = confirm.id
+            state["action_ids"] = [ticket_result["action_id"]]
             state["action_results"] = [ticket_result]
+            if confirm_id:
+                state["action_ids"].append(str(confirm_id))
             if fault_hook:
                 await fault_hook("after_ticket_commit")
-            # Commit 2: outbound confirm and its done/result, never another ticket.
+            if slot:
+                # Commit 2: slot occupancy + journal result in one transaction.
+                booked = await book(state, ticket_id, slot, verify_evidence)
+                result = booked["result"]
+                args["text"] = (
+                    f"Заявка {ticket_id} принята. Забронирован {result['slot']}, "
+                    f"{result['starts_at']}, мастер {result['master_id']}."
+                )
+                async with sessions() as session, session.begin():
+                    confirm = await reserve_action(
+                        session,
+                        request_id=request_id,
+                        run_id=run_id,
+                        kind="confirm",
+                        intent=intent,
+                        args=args,
+                    )
+                    confirm_id = confirm.id
+                state["action_ids"].append(str(confirm_id))
+            # Outbound is committed only after all requested actions succeeded.
             try:
                 async with sessions() as session, session.begin():
                     confirm = await execute_outbound(
@@ -1003,7 +1144,6 @@ async def run_event(
                         "result": dict(confirm.result or {}),
                     }
             except ValueError as exc:
-                # Preserve the committed ticket; record a known refusal of the pending effect.
                 if str(exc) != "action_conflict":
                     async with sessions() as session, session.begin():
                         pending = await session.get(Action, confirm_id, with_for_update=True)
@@ -1012,7 +1152,7 @@ async def run_event(
                 raise
             if fault_hook:
                 await fault_hook("after_confirm_commit")
-            state["action_results"] = [ticket_result, confirm_result]
+            state["action_results"].append(confirm_result)
             state["status"] = "done"
             return state
 
@@ -1090,6 +1230,7 @@ async def run_event(
                 ("clarify", clarify),
                 ("route", route),
                 ("act", act),
+                ("schedule_existing", schedule_existing),
                 ("finish", finish),
             ]:
                 builder.add_node(name, guarded(fn))
@@ -1120,8 +1261,17 @@ async def run_event(
                 builder.add_edge(a, b)
             builder.add_conditional_edges(
                 "classify",
-                classification_branch,
-                {"extract": "extract", "retrieve": "retrieve", "route": "route"},
+                lambda state: (
+                    "schedule_existing"
+                    if state.get("existing_ticket_id") and classification_branch(state) == "extract"
+                    else classification_branch(state)
+                ),
+                {
+                    "extract": "extract",
+                    "retrieve": "retrieve",
+                    "route": "route",
+                    "schedule_existing": "schedule_existing",
+                },
             )
             builder.add_conditional_edges(
                 "route",
@@ -1136,6 +1286,7 @@ async def run_event(
             )
             builder.add_edge("finish", END)
             builder.add_edge("act", END)
+            builder.add_edge("schedule_existing", END)
             builder.add_edge("reply", END)
             builder.add_edge("clarify", END)
             graph = builder.compile(checkpointer=saver)

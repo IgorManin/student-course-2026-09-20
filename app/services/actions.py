@@ -27,6 +27,7 @@ async def reserve_action(
     kind: str,
     intent: str,
     args: dict[str, Any],
+    idem_key: str | None = None,
 ) -> Action:
     # Serializes standalone executor callers too, not only the graph's advisory lock.
     req = await session.get(Request, request_id, with_for_update=True)
@@ -60,7 +61,7 @@ async def reserve_action(
         run_id=run_id,
         action_type=kind,
         logical_intent=intent,
-        idem_key=f"{request_id}:{kind}:{intent}",
+        idem_key=idem_key or f"{request_id}:{kind}:{intent}",
         args=args,
         fingerprint=digest,
         status="pending",

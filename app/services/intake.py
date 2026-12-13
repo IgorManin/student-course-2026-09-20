@@ -18,9 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict
 from app.db.repositories.request_repo import RequestRepository
-from app.models import Event, Message
+from app.models import Event, Message, Ticket
 from app.models.request import Request
 from app.schemas.request import RequestCreate
+from app.services.scheduling import slot_followup
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,7 @@ class IntakeService:
         thread_key = trusted_thread or build_thread_key(
             payload.channel.value, payload.client_contact
         )
+        related_ticket_id = None
         if trusted_thread:
             candidates = list(
                 await self._session.scalars(
@@ -155,6 +157,19 @@ class IntakeService:
                     else:
                         request.status = "in_progress"
                     return IntakeResult(request, False, event.id)
+        if trusted_thread and slot_followup(payload.raw_text):
+            # Terminal requests remain immutable (§10). The trusted channel may
+            # link a new slot-only request to its one completed ticket.
+            tickets = list(
+                await self._session.scalars(
+                    select(Ticket.id)
+                    .join(Request, Ticket.request_id == Request.id)
+                    .where(Request.thread_key == thread_key, Request.status == "done")
+                )
+            )
+            if len(tickets) > 1:
+                raise Conflict("correlation_ambiguous")
+            related_ticket_id = tickets[0] if tickets else None
         try:
             created = await self._repo.create(
                 channel=payload.channel.value,
@@ -173,4 +188,6 @@ class IntakeService:
         event = (
             await self._session.scalars(select(Event).where(Event.request_id == created.id))
         ).one()
+        event.related_ticket_id = related_ticket_id
+        await self._session.flush()
         return IntakeResult(created, True, event.id)

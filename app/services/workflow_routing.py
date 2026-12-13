@@ -11,7 +11,9 @@ class Route(TypedDict):
     route_reason: str
     validation_outcome: str
     validation_reason: str
-    required_action: Literal["create_ticket", "send_reply", "clarify", "reject", "escalate"]
+    required_action: Literal[
+        "create_ticket", "send_reply", "clarify", "reject", "escalate", "schedule_slot"
+    ]
 
 
 def decide_route(
@@ -36,7 +38,9 @@ def decide_route(
         or (price.get("status") == "ok" and price.get("data", {}).get("unit") in CALCULABLE_UNITS)
     ]
     kind = classification.get("req_type")
-    action: Literal["create_ticket", "send_reply", "clarify", "reject", "escalate"] = "escalate"
+    action: Literal[
+        "create_ticket", "send_reply", "clarify", "reject", "escalate", "schedule_slot"
+    ] = "escalate"
     decision, reason, outcome = "эскалация", "тип_не_подтверждён", "данных_нет"
     diagnostic = classification_error
     if kind == "спам":

@@ -63,6 +63,7 @@ async def get_escalation(escalation_id: UUID, operator: Operator) -> EscalationC
                 "classification",
                 "facts",
                 "facts_version",
+                "existing_ticket_id",
                 "checks",
                 "missing",
                 "trace",
