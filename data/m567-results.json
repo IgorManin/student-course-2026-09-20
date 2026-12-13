@@ -1,0 +1,368 @@
+{
+  "model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+  "library": "5.7.0",
+  "embedding_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "embedding_ms": 12305.18,
+  "model_ms": 1722.46,
+  "warm_ms": {
+    "vector": 60.52,
+    "hybrid": 67.34,
+    "rerank": 540.48
+  },
+  "as_of": "2026-12-10T00:00:00+00:00",
+  "scope": "anonymous",
+  "documents": 11,
+  "repeats": 5,
+  "summary": {
+    "vector": {
+      "hit": [
+        5,
+        5
+      ],
+      "recall": [
+        6,
+        6
+      ],
+      "median_ms": 54.58
+    },
+    "hybrid": {
+      "hit": [
+        5,
+        5
+      ],
+      "recall": [
+        6,
+        6
+      ],
+      "median_ms": 52.52
+    },
+    "rerank": {
+      "hit": [
+        4,
+        5
+      ],
+      "recall": [
+        5,
+        6
+      ],
+      "median_ms": 268.25
+    }
+  },
+  "results": {
+    "Можно обратиться в субботу?": {
+      "gold": [
+        "faq@1"
+      ],
+      "vector": {
+        "top": [
+          "arrival@2",
+          "faq@1",
+          "warranty@1",
+          "conflict-a@1",
+          "conflict-b@1"
+        ],
+        "ranks": [
+          2
+        ],
+        "ms": [
+          66.56,
+          65.63,
+          50.01,
+          51.38,
+          47.44
+        ]
+      },
+      "hybrid": {
+        "top": [
+          "arrival@2",
+          "faq@1",
+          "warranty@1",
+          "conflict-a@1",
+          "conflict-b@1"
+        ],
+        "ranks": [
+          2
+        ],
+        "ms": [
+          63.94,
+          75.93,
+          52.52,
+          52.92,
+          49.25
+        ]
+      },
+      "rerank": {
+        "top": [
+          "faq@1",
+          "conflict-b@1",
+          "conflict-a@1",
+          "arrival@2",
+          "warranty@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          285.66,
+          361.37,
+          250.92,
+          276.46,
+          252.26
+        ]
+      }
+    },
+    "банковские карты": {
+      "gold": [
+        "faq@1"
+      ],
+      "vector": {
+        "top": [
+          "privacy@1",
+          "faq@1",
+          "routing@1",
+          "units@1",
+          "conflict-b@1"
+        ],
+        "ranks": [
+          2
+        ],
+        "ms": [
+          54.58,
+          60.13,
+          50.97,
+          52.76,
+          50.04
+        ]
+      },
+      "hybrid": {
+        "top": [
+          "faq@1",
+          "privacy@1",
+          "routing@1",
+          "units@1",
+          "conflict-b@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          53.61,
+          50.45,
+          52.99,
+          53.05,
+          57.89
+        ]
+      },
+      "rerank": {
+        "top": [
+          "routing@1",
+          "conflict-a@1",
+          "conflict-b@1",
+          "routing@1",
+          "arrival@2"
+        ],
+        "ranks": [
+          null
+        ],
+        "ms": [
+          256.98,
+          283.99,
+          267.11,
+          249.93,
+          266.97
+        ]
+      }
+    },
+    "Какой срок гарантии на выполненные работы?": {
+      "gold": [
+        "warranty@1"
+      ],
+      "vector": {
+        "top": [
+          "warranty@1",
+          "arrival@2",
+          "routing@1",
+          "conflict-b@1",
+          "conflict-a@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          57.71,
+          59.33,
+          58.88,
+          78.74,
+          60.05
+        ]
+      },
+      "hybrid": {
+        "top": [
+          "warranty@1",
+          "arrival@2",
+          "routing@1",
+          "conflict-b@1",
+          "conflict-a@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          51.26,
+          48.05,
+          64.94,
+          94.78,
+          53.84
+        ]
+      },
+      "rerank": {
+        "top": [
+          "warranty@1",
+          "conflict-a@1",
+          "arrival@2",
+          "conflict-b@1",
+          "faq@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          271.62,
+          268.25,
+          316.11,
+          361.72,
+          277.16
+        ]
+      }
+    },
+    "Когда приедет мастер после подтверждения заявки?": {
+      "gold": [
+        "arrival@2"
+      ],
+      "vector": {
+        "top": [
+          "arrival@2",
+          "warranty@1",
+          "conflict-b@1",
+          "conflict-a@1",
+          "faq@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          65.04,
+          49.22,
+          51.62,
+          51.79,
+          54.75
+        ]
+      },
+      "hybrid": {
+        "top": [
+          "arrival@2",
+          "warranty@1",
+          "conflict-b@1",
+          "conflict-a@1",
+          "faq@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          65.57,
+          51.69,
+          50.66,
+          46.51,
+          48.34
+        ]
+      },
+      "rerank": {
+        "top": [
+          "arrival@2",
+          "conflict-b@1",
+          "conflict-a@1",
+          "warranty@1",
+          "faq@1"
+        ],
+        "ranks": [
+          1
+        ],
+        "ms": [
+          290.0,
+          258.19,
+          266.41,
+          247.15,
+          308.59
+        ]
+      }
+    },
+    "Какой интервал приёма для учебной заявки X?": {
+      "gold": [
+        "conflict-a@1",
+        "conflict-b@1"
+      ],
+      "vector": {
+        "top": [
+          "conflict-a@1",
+          "conflict-b@1",
+          "arrival@2",
+          "warranty@1",
+          "faq@1"
+        ],
+        "ranks": [
+          1,
+          2
+        ],
+        "ms": [
+          50.43,
+          58.41,
+          47.27,
+          49.32,
+          209.33
+        ]
+      },
+      "hybrid": {
+        "top": [
+          "conflict-b@1",
+          "conflict-a@1",
+          "arrival@2",
+          "warranty@1",
+          "faq@1"
+        ],
+        "ranks": [
+          2,
+          1
+        ],
+        "ms": [
+          49.81,
+          63.19,
+          48.67,
+          47.97,
+          51.83
+        ]
+      },
+      "rerank": {
+        "top": [
+          "conflict-a@1",
+          "conflict-b@1",
+          "arrival@2",
+          "faq@1",
+          "warranty@1"
+        ],
+        "ranks": [
+          1,
+          2
+        ],
+        "ms": [
+          264.74,
+          265.6,
+          281.81,
+          255.18,
+          370.15
+        ]
+      }
+    }
+  }
+}
