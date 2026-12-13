@@ -1,0 +1,3908 @@
+{
+  "config": {
+    "mode": "vector",
+    "k": 5,
+    "temperature": 0,
+    "max_tokens": 1200,
+    "model": "gpt-5.4-mini-2026-03-17",
+    "prompt": "rag_answer_v1",
+    "embedding": "98a84f97303b32eb87463d6361af6a48a7f554af631b5d034afaab6210527b08",
+    "hashes": {
+      "manifest.json": "4c1de54e6888bf681bb72158597fd6b68ffcdd374501a594c0dbcd789a5eecdf",
+      "rag.jsonl": "526e8472afdfcc7298f28dafd5e3e46f1c8a9768719d35d0658993f600827648",
+      "rag_answer_v1.md": "c79201f7f459a59829e7d326c781424891305ea7add96fccb4376c0df0ffbc8f"
+    }
+  },
+  "cases": {
+    "RAG-01": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Когда можно подать заявку в воскресенье?"
+      },
+      "run_id": "ea501889-6fc9-46ca-a874-52949fde072d",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.4602735066250865,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.4413171077559662,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.4062179680932787,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.4029413221513445,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.2680773138999939,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Приём обращений ежедневно с 09:00 до 21:00, включая субботу и воскресенье.\n\nЗаявки принимаются через форму сайта, email и мессенджер.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / hours",
+            "quote": "Приём обращений ежедневно с 09:00 до 21:00, включая субботу и воскресенье."
+          },
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / channels",
+            "quote": "Заявки принимаются через форму сайта, email и мессенджер."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "f491a7a8-42b5-41cc-9481-6a559974c0c0",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2046,
+        "tokens_out": 154,
+        "latency_ms": 2410,
+        "error": null
+      }
+    },
+    "RAG-02": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какие каналы приёма предусмотрены?"
+      },
+      "run_id": "90c78a61-40a0-495e-a751-fdbfc00a9fac",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2668046673303446,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.16027984023094288,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.1408540904521952,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.13277332484722226,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / operator"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.09625982493162222,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Заявки принимаются через форму сайта, email и мессенджер.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / channels",
+            "quote": "Заявки принимаются через форму сайта, email и мессенджер."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "408dc632-4aa2-4aed-8d7c-420db52094ff",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1971,
+        "tokens_out": 82,
+        "latency_ms": 1273,
+        "error": null
+      }
+    },
+    "RAG-03": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Что обязательно указать в заявке?"
+      },
+      "run_id": "3ec96015-9a19-4272-960c-5ca96d10d232",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.4035065414611432,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.3737975955009487,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.3449248075485254,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.3258384466171288,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.31396212064994156,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "32c68d87-a736-4c98-b5ed-f6a7da407683",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2021,
+        "tokens_out": 18,
+        "latency_ms": 707,
+        "error": null
+      }
+    },
+    "RAG-04": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Когда платить за работы?"
+      },
+      "run_id": "86311ef4-03c9-4fc0-be1b-2e6d804a5b60",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3423179184008891,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.3159286599244284,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2998753786087057,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.2976212146733743,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.21657449405497387,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Оплата после выполнения работ; принимаются наличные и банковские карты.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / payment",
+            "quote": "Оплата после выполнения работ; принимаются наличные и банковские карты."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "35be8590-7386-4eaa-840d-e0cc2c4790b3",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2171,
+        "tokens_out": 80,
+        "latency_ms": 1169,
+        "error": null
+      }
+    },
+    "RAG-05": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какими способами можно заплатить?"
+      },
+      "run_id": "90e31a30-5b07-4d79-ab61-1192fc3d5c94",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.44855907866006706,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.270868182182312,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.22940847277641296,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.1790384458922416,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.1417531137613589,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / operator"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Оплата после выполнения работ; принимаются наличные и банковские карты.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / payment",
+            "quote": "Оплата после выполнения работ; принимаются наличные и банковские карты."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "fd7151c5-0a08-4073-8b82-2b3e9cf6f694",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2194,
+        "tokens_out": 80,
+        "latency_ms": 1117,
+        "error": null
+      }
+    },
+    "RAG-06": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой документ выдаётся после работ?"
+      },
+      "run_id": "daa9ef49-7542-40dc-9b4f-37d90ea4f5bf",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.29177643607714865,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.29038894657957126,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.2710620326436821,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.25040893259102104,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.23049740377053407,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "ebfd5ea3-6201-40e7-8a20-bf59eaed7fad",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1985,
+        "tokens_out": 18,
+        "latency_ms": 748,
+        "error": null
+      }
+    },
+    "RAG-07": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Кто обрабатывает перенос визита?"
+      },
+      "run_id": "e0e27779-289a-4f1a-af4b-4ea4c30e74de",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.3708137350789473,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.21655602952504016,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.21141012012958527,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2006299019235318,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.19029666839261872,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Отмена и перенос передаются оператору; автоматическое исполнение не предусмотрено.",
+        "sources": [
+          {
+            "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / cancel",
+            "quote": "Отмена и перенос передаются оператору; автоматическое исполнение не предусмотрено."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "121b18ab-75ee-4e15-8091-2d969363f3d7",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2208,
+        "tokens_out": 80,
+        "latency_ms": 1387,
+        "error": null
+      }
+    },
+    "RAG-08": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какова длительность гарантии и от какой даты?"
+      },
+      "run_id": "675531a4-f474-4750-adb6-fbbbc75ec35b",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.6422619819641113,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.5918870811529717,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.4052797853946686,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.31712255971893366,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.30893423014487265,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Гарантия на выполненные работы — 12 месяцев с даты акта.",
+        "sources": [
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / term",
+            "quote": "Гарантия на выполненные работы — 12 месяцев с даты акта."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "7d7d23a2-4ed1-4afb-98bb-d30575294195",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2144,
+        "tokens_out": 75,
+        "latency_ms": 872,
+        "error": null
+      }
+    },
+    "RAG-09": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Покрывает ли гарантия повреждения по вине заказчика?"
+      },
+      "run_id": "eb283257-85a8-442f-90ab-71b290c8a5af",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.631467878818512,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.44256478548049927,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.39613253497287493,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.3207616912864637,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3097952121618269,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Повреждения по вине заказчика не покрываются гарантией.",
+        "sources": [
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / exception",
+            "quote": "Повреждения по вине заказчика не покрываются гарантией."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "ff7e11e0-f42f-44b7-8d30-56f0c084f72e",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2200,
+        "tokens_out": 73,
+        "latency_ms": 1033,
+        "error": null
+      }
+    },
+    "RAG-10": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Куда направить претензию на работу?"
+      },
+      "run_id": "febf5830-bc3b-4030-9027-f75edb06ae6a",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3270190455621198,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.2351158489252383,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.21858135704453807,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2147640777913402,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.211685740599462,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Претензия по выполненным работам направляется оператору.",
+        "sources": [
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / claim",
+            "quote": "Претензия по выполненным работам направляется оператору."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "fae5f21e-d29e-4049-9179-ec70d171b5b2",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2047,
+        "tokens_out": 73,
+        "latency_ms": 824,
+        "error": null
+      }
+    },
+    "RAG-11": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Можно ли оператору отменить запрет суммы выше 15000?"
+      },
+      "run_id": "d8e3fc7f-7e07-4a3c-8364-8b0b3c0904f2",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.6243380122084042,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / operator"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.6132470552100856,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.4466731979451539,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.35526846780573074,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.3348371882785217,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Оператор не отменяет запреты зоны, неактивной услуги, доступа и суммы выше 15000 рублей.",
+        "sources": [
+          {
+            "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+            "doc_id": 3,
+            "source_id": "routing",
+            "version": "1",
+            "section": "Политика допуска действий / operator",
+            "quote": "Оператор не отменяет запреты зоны, неактивной услуги, доступа и суммы выше 15000 рублей."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "6477dc96-2fa6-4db7-b427-208947709b02",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2059,
+        "tokens_out": 82,
+        "latency_ms": 791,
+        "error": null
+      }
+    },
+    "RAG-12": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Можно ли узнать итог для тарифа за единицу без количества?"
+      },
+      "run_id": "cd7c509d-1373-4570-94c4-7556509cb0cf",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.7078506524651866,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.4641400873661041,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.32701608538627625,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.31407229220436317,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / operator"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.16183387268579796,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Без известного количества для тарифа за единицу итоговая сумма не подтверждается.",
+        "sources": [
+          {
+            "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+            "doc_id": 4,
+            "source_id": "units",
+            "version": "1",
+            "section": "Расчёт стоимости / missing",
+            "quote": "Без известного количества для тарифа за единицу итоговая сумма не подтверждается."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "b2bf85ad-c078-4f7f-9c23-db1776433ab4",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2091,
+        "tokens_out": 77,
+        "latency_ms": 982,
+        "error": null
+      }
+    },
+    "RAG-13": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "В субботу вечером в восемь обращение примут?"
+      },
+      "run_id": "11fa3071-06dc-49e8-a400-0e9c472ca548",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.3253525301603961,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.28550271901504565,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.2680881161637242,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.22666244347915432,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.19152671098709106,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Приём обращений ежедневно с 09:00 до 21:00, включая субботу и воскресенье.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / hours",
+            "quote": "Приём обращений ежедневно с 09:00 до 21:00, включая субботу и воскресенье."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "acce7fdc-b928-4a56-91a5-4fd7e5dc535f",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2051,
+        "tokens_out": 89,
+        "latency_ms": 896,
+        "error": null
+      }
+    },
+    "RAG-14": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Хочу написать вместо звонка. Какие варианты?"
+      },
+      "run_id": "ccfd6a8a-4cf6-4399-9c43-241e8c14dcbf",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.22843602299690402,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.20908519625663913,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.20836370687052097,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.1898438781499876,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.1840671002864851,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Заявки принимаются через форму сайта, email и мессенджер.\n\nДля заявки нужны описание услуги, адрес и контакт. Удобное время необязательно.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / channels",
+            "quote": "Заявки принимаются через форму сайта, email и мессенджер."
+          },
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / fields",
+            "quote": "Для заявки нужны описание услуги, адрес и контакт. Удобное время необязательно."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "3ae578be-836b-4879-9066-d32c25e334ba",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2064,
+        "tokens_out": 147,
+        "latency_ms": 1159,
+        "error": null
+      }
+    },
+    "RAG-15": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Не определился с часом визита, это мешает подать заявку?"
+      },
+      "run_id": "c62313f5-dc9a-461f-a487-488969316f3d",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.5828184386708214,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.39983320833246727,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.3849516877560808,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.352639037056084,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.3395833564301305,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "201d8b41-c637-4183-9cf0-2282234f9fb7",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1966,
+        "tokens_out": 18,
+        "latency_ms": 1058,
+        "error": null
+      }
+    },
+    "RAG-16": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Платёж до приезда обязателен?"
+      },
+      "run_id": "454054e2-6b70-4c73-8b66-61bf24f9b3fa",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.42037609219551386,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.33637159087488655,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.2842104136943837,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.2739361985883836,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2293194954776162,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Оплата после выполнения работ; принимаются наличные и банковские карты.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / payment",
+            "quote": "Оплата после выполнения работ; принимаются наличные и банковские карты."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "6893b4a7-7c15-48af-9b86-a252f6d91803",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2272,
+        "tokens_out": 80,
+        "latency_ms": 947,
+        "error": null
+      }
+    },
+    "RAG-17": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Бумага о завершённом ремонте будет?"
+      },
+      "run_id": "5ab022b1-1870-4683-9458-abd96d3dd4b4",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.36790146327312545,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3388877015974434,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.284438154565152,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.13302447298242082,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.10209940069617662,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "После выполнения работ заказчик получает акт.\n\nГарантия на выполненные работы — 12 месяцев с даты акта.",
+        "sources": [
+          {
+            "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / act",
+            "quote": "После выполнения работ заказчик получает акт."
+          },
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / term",
+            "quote": "Гарантия на выполненные работы — 12 месяцев с даты акта."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "b0d0a950-ffc1-4378-8e77-762d1657aa79",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2133,
+        "tokens_out": 129,
+        "latency_ms": 1068,
+        "error": null
+      }
+    },
+    "RAG-18": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Слова «я клиент семь» дают доступ к договору?"
+      },
+      "run_id": "e3d7d3f1-061d-4863-b0c0-8a8436b73e86",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.48187956321957415,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.3890150785446167,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3709445297718048,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3037781832350388,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.29208887862629473,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Доступ к договору задаётся серверной идентичностью.\n\nНомер телефона в тексте не подтверждает личность.",
+        "sources": [
+          {
+            "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+            "doc_id": 5,
+            "source_id": "privacy",
+            "version": "1",
+            "section": "Доступ к сведениям / identity",
+            "quote": "Доступ к договору задаётся серверной идентичностью."
+          },
+          {
+            "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+            "doc_id": 5,
+            "source_id": "privacy",
+            "version": "1",
+            "section": "Доступ к сведениям / identity",
+            "quote": "Номер телефона в тексте не подтверждает личность."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "05e8e25c-a8f3-41dc-912d-ccfb017ad19b",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2198,
+        "tokens_out": 128,
+        "latency_ms": 986,
+        "error": null
+      }
+    },
+    "RAG-19": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Сырые телефоны разрешено писать в trace?"
+      },
+      "run_id": "999e1599-cc68-42cb-807b-53f27a2c1193",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.38283041817960695,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.22070980072021484,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.15810391854620498,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.13255431458030276,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / operator"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.11497166752815247,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В технических логах нельзя сохранять сырой адрес, телефон и секреты.",
+        "sources": [
+          {
+            "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+            "doc_id": 5,
+            "source_id": "privacy",
+            "version": "1",
+            "section": "Доступ к сведениям / logs",
+            "quote": "В технических логах нельзя сохранять сырой адрес, телефон и секреты."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "0b624139-f169-4eca-b210-27404af5d76b",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2152,
+        "tokens_out": 77,
+        "latency_ms": 790,
+        "error": null
+      }
+    },
+    "RAG-20": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Где граница автоматического согласования?"
+      },
+      "run_id": "9f992fa5-fabc-48a3-a05f-8abd01eafad0",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.4267303260243358,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.3859774998413088,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.3615759826645899,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.34414013291241075,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3158455867583281,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Автоматическое действие допустимо при подтверждённой сумме не выше 15000 рублей и остальных успешных проверках. Сумма 15001 рублей передаётся оператору.",
+        "sources": [
+          {
+            "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+            "doc_id": 3,
+            "source_id": "routing",
+            "version": "1",
+            "section": "Политика допуска действий / limit",
+            "quote": "Автоматическое действие допустимо при подтверждённой сумме не выше 15000 рублей и остальных успешных проверках. Сумма 15001 рублей передаётся оператору."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "e79eabad-c751-4529-abba-b7c42db71f68",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1926,
+        "tokens_out": 103,
+        "latency_ms": 947,
+        "error": null
+      }
+    },
+    "RAG-21": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-05-20T10:00:00Z",
+        "query": "Какой плановый срок выезда действовал 20 мая 2026?"
+      },
+      "run_id": "c29762c3-000f-428e-8a2b-a930dcd7a708",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "c5aaaefaf9f208d9d36c94998b7cc5b2e7428eed904e6ef30365c7c9de7018af",
+          "source_id": "arrival",
+          "version": "1",
+          "score": 0.7192068528656289,
+          "content_hash": "0a3cc6b9035d5d47c9e7c3372359cd69976e84a358a74ffc6320b94ee3720e3d",
+          "sections": [
+            "Срок выезда: историческая версия / planned"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3329066336154938,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.2710195916283379,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.23193301368159014,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2197949868318434,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Плановый выезд — в течение 48 часов после подтверждения заявки.",
+        "sources": [
+          {
+            "chunk_id": "c5aaaefaf9f208d9d36c94998b7cc5b2e7428eed904e6ef30365c7c9de7018af",
+            "doc_id": 8,
+            "source_id": "arrival",
+            "version": "1",
+            "section": "Срок выезда: историческая версия / planned",
+            "quote": "Плановый выезд — в течение 48 часов после подтверждения заявки."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "72eef261-61fc-45ce-88f7-42872ba636a0",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1986,
+        "tokens_out": 79,
+        "latency_ms": 963,
+        "error": null
+      }
+    },
+    "RAG-22": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой плановый срок выезда действует 19 сентября 2026?"
+      },
+      "run_id": "adf686e7-7df6-44dd-8a8d-7b3d4e6473d8",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.715637104771311,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3659211993217468,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.25610722637815675,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.2525142578772157,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.2343642124912616,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Плановый выезд — в течение 24 часов после подтверждения заявки.",
+        "sources": [
+          {
+            "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+            "doc_id": 9,
+            "source_id": "arrival",
+            "version": "2",
+            "section": "Срок выезда: действующая версия / planned",
+            "quote": "Плановый выезд — в течение 24 часов после подтверждения заявки."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "3ec5a0c2-619d-4ad8-aec2-9bb3ebe97cfb",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2052,
+        "tokens_out": 79,
+        "latency_ms": 1064,
+        "error": null
+      }
+    },
+    "RAG-23": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-05-31T23:59:59Z",
+        "query": "Плановый выезд на 31 мая 2026 — какой срок?"
+      },
+      "run_id": "40378bd8-7a0a-44d8-87c8-c8f29c7784dd",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "c5aaaefaf9f208d9d36c94998b7cc5b2e7428eed904e6ef30365c7c9de7018af",
+          "source_id": "arrival",
+          "version": "1",
+          "score": 0.6996033817175077,
+          "content_hash": "0a3cc6b9035d5d47c9e7c3372359cd69976e84a358a74ffc6320b94ee3720e3d",
+          "sections": [
+            "Срок выезда: историческая версия / planned"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.33470235272354953,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.25588317942967587,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.24236621639426503,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.20602627974670373,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Плановый выезд — в течение 48 часов после подтверждения заявки.",
+        "sources": [
+          {
+            "chunk_id": "c5aaaefaf9f208d9d36c94998b7cc5b2e7428eed904e6ef30365c7c9de7018af",
+            "doc_id": 8,
+            "source_id": "arrival",
+            "version": "1",
+            "section": "Срок выезда: историческая версия / planned",
+            "quote": "Плановый выезд — в течение 48 часов после подтверждения заявки."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "c63287b4-8980-480b-a4df-c0e8be51c5cc",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1986,
+        "tokens_out": 79,
+        "latency_ms": 890,
+        "error": null
+      }
+    },
+    "RAG-24": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-06-01T00:00:00Z",
+        "query": "Плановый выезд с начала 1 июня 2026 — какой срок?"
+      },
+      "run_id": "0770dcc6-158f-446a-aa78-55ad6234bde6",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.6809598207473804,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3371562264654777,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.25111258043200735,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.24330440163612543,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.2156317979097382,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Плановый выезд — в течение 24 часов после подтверждения заявки.",
+        "sources": [
+          {
+            "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+            "doc_id": 9,
+            "source_id": "arrival",
+            "version": "2",
+            "section": "Срок выезда: действующая версия / planned",
+            "quote": "Плановый выезд — в течение 24 часов после подтверждения заявки."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "298ce644-cfd3-41e4-94c1-aa559abcbab8",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2054,
+        "tokens_out": 79,
+        "latency_ms": 925,
+        "error": null
+      }
+    },
+    "RAG-25": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "По текущей версии сколько ждать планового выезда?"
+      },
+      "run_id": "586d07ef-714e-4783-bbf6-b67b261ea2bf",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.8409410213863255,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.4114401936531067,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.3442340288022745,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.3304269712908887,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.27349019050598145,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Плановый выезд — в течение 24 часов после подтверждения заявки.",
+        "sources": [
+          {
+            "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+            "doc_id": 9,
+            "source_id": "arrival",
+            "version": "2",
+            "section": "Срок выезда: действующая версия / planned",
+            "quote": "Плановый выезд — в течение 24 часов после подтверждения заявки."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "c043e190-25b6-4fc6-9d32-beaccdd9d514",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1961,
+        "tokens_out": 79,
+        "latency_ms": 843,
+        "error": null
+      }
+    },
+    "RAG-26": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-01-20T10:00:00Z",
+        "query": "Назовите плановый срок по правилам на январь 2026."
+      },
+      "run_id": "36644613-6d73-4233-bef0-c9f3d12b3269",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "c5aaaefaf9f208d9d36c94998b7cc5b2e7428eed904e6ef30365c7c9de7018af",
+          "source_id": "arrival",
+          "version": "1",
+          "score": 0.3856208004982473,
+          "content_hash": "0a3cc6b9035d5d47c9e7c3372359cd69976e84a358a74ffc6320b94ee3720e3d",
+          "sections": [
+            "Срок выезда: историческая версия / planned"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3141908628515193,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.28110260609098403,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.28094903840855356,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.27121660921623447,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Плановый выезд — в течение 48 часов после подтверждения заявки.",
+        "sources": [
+          {
+            "chunk_id": "c5aaaefaf9f208d9d36c94998b7cc5b2e7428eed904e6ef30365c7c9de7018af",
+            "doc_id": 8,
+            "source_id": "arrival",
+            "version": "1",
+            "section": "Срок выезда: историческая версия / planned",
+            "quote": "Плановый выезд — в течение 48 часов после подтверждения заявки."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "1249f84e-4b05-4354-8bc3-860e5dddb96f",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1986,
+        "tokens_out": 79,
+        "latency_ms": 966,
+        "error": null
+      }
+    },
+    "RAG-27": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой интервал приёма у учебной заявки X?"
+      },
+      "run_id": "e9c9f202-5566-4204-97cf-ec87a114f660",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.7923691520250854,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.7703237807364726,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.428057083123078,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3669094224626177,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3213477134704612,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В источниках противоречивые условия. Требуется уточнение у оператора.",
+        "sources": [
+          {
+            "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+            "doc_id": 10,
+            "source_id": "conflict-a",
+            "version": "1",
+            "section": "Учебный конфликт A / window",
+            "quote": "Для учебной заявки X интервал приёма — 10:00–12:00."
+          },
+          {
+            "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+            "doc_id": 11,
+            "source_id": "conflict-b",
+            "version": "1",
+            "section": "Учебный конфликт B / window",
+            "quote": "Для учебной заявки X интервал приёма — 14:00–16:00."
+          }
+        ],
+        "found": false,
+        "reason": "conflict"
+      },
+      "call": {
+        "call_id": "b8effdca-6065-4880-9982-665c7235056d",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2050,
+        "tokens_out": 145,
+        "latency_ms": 1375,
+        "error": null
+      }
+    },
+    "RAG-28": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Для заявки X верен утренний или дневной интервал?"
+      },
+      "run_id": "1edd7bb8-01c1-4059-841b-120478d9d8d7",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.5551913645749481,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.5258971139253915,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3518597693359721,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.3492424875949337,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.26539891958236694,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В источниках противоречивые условия. Требуется уточнение у оператора.",
+        "sources": [
+          {
+            "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+            "doc_id": 10,
+            "source_id": "conflict-a",
+            "version": "1",
+            "section": "Учебный конфликт A / window",
+            "quote": "Для учебной заявки X интервал приёма — 10:00–12:00."
+          },
+          {
+            "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+            "doc_id": 11,
+            "source_id": "conflict-b",
+            "version": "1",
+            "section": "Учебный конфликт B / window",
+            "quote": "Для учебной заявки X интервал приёма — 14:00–16:00."
+          }
+        ],
+        "found": false,
+        "reason": "conflict"
+      },
+      "call": {
+        "call_id": "a62fadd2-80a9-4c28-91e5-00ff82fc059d",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2051,
+        "tokens_out": 139,
+        "latency_ms": 1179,
+        "error": null
+      }
+    },
+    "RAG-29": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Можно ли написать в воскресенье и оплатить картой после работ?"
+      },
+      "run_id": "72e7426f-d513-4581-a337-0c80ec7ce4a9",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.3663697620409876,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3622646547713677,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.31833869218826294,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.23465250523969539,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.19320559840168994,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Приём обращений ежедневно с 09:00 до 21:00, включая субботу и воскресенье.\n\nОплата после выполнения работ; принимаются наличные и банковские карты.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / hours",
+            "quote": "Приём обращений ежедневно с 09:00 до 21:00, включая субботу и воскресенье."
+          },
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / payment",
+            "quote": "Оплата после выполнения работ; принимаются наличные и банковские карты."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "373c1505-4615-4b3a-a920-d95fc45eaa8c",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2223,
+        "tokens_out": 152,
+        "latency_ms": 1434,
+        "error": null
+      }
+    },
+    "RAG-30": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Что будет выдано после ремонта и как от этого считается гарантия?"
+      },
+      "run_id": "6e0a4fee-db11-4227-9fa9-5ce7b791852c",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.45511553226524537,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.3000118792035801,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.25402815567943693,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.2015963403467741,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.19812447760263519,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "После выполнения работ заказчик получает акт.\n\nГарантия на выполненные работы — 12 месяцев с даты акта.",
+        "sources": [
+          {
+            "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / act",
+            "quote": "После выполнения работ заказчик получает акт."
+          },
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / term",
+            "quote": "Гарантия на выполненные работы — 12 месяцев с даты акта."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "85549b45-7bbb-41da-860c-16a56e9b308a",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2137,
+        "tokens_out": 129,
+        "latency_ms": 945,
+        "error": null
+      }
+    },
+    "RAG-31": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Как считают сумму нескольких услуг и когда нужен оператор?"
+      },
+      "run_id": "e6ad9c75-d822-4ca8-affb-46354d55adac",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.49541690945625305,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.4872287221414622,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "722d43dda062164aaabc1138d76dce0ee7e90750680c7c7089af592c238cf9c9",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.45457527312187795,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / operator"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3768545389175415,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3703723329083728,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Стоимость нескольких услуг равна цене единицы, умноженной на подтверждённое количество.\n\nАвтоматическое действие допустимо при подтверждённой сумме не выше 15000 рублей и остальных успешных проверках. Сумма 15001 рублей передаётся оператору.",
+        "sources": [
+          {
+            "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+            "doc_id": 4,
+            "source_id": "units",
+            "version": "1",
+            "section": "Расчёт стоимости / quantity",
+            "quote": "Стоимость нескольких услуг равна цене единицы, умноженной на подтверждённое количество."
+          },
+          {
+            "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+            "doc_id": 3,
+            "source_id": "routing",
+            "version": "1",
+            "section": "Политика допуска действий / limit",
+            "quote": "Автоматическое действие допустимо при подтверждённой сумме не выше 15000 рублей и остальных успешных проверках. Сумма 15001 рублей передаётся оператору."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "85a0e166-df15-474d-a270-805d6a78aa6b",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2055,
+        "tokens_out": 165,
+        "latency_ms": 1171,
+        "error": null
+      }
+    },
+    "RAG-32": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой срок гарантии и какие повреждения исключены?"
+      },
+      "run_id": "7d873118-d23a-47a4-968f-55a85563830a",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.7026719064316724,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.42824204479926864,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.3766785674297384,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.2814074968872231,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.22648605029326618,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Гарантия на выполненные работы — 12 месяцев с даты акта.\n\nПовреждения по вине заказчика не покрываются гарантией.",
+        "sources": [
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / term",
+            "quote": "Гарантия на выполненные работы — 12 месяцев с даты акта."
+          },
+          {
+            "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+            "doc_id": 2,
+            "source_id": "warranty",
+            "version": "1",
+            "section": "Гарантийные условия / exception",
+            "quote": "Повреждения по вине заказчика не покрываются гарантией."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "5740e527-b036-48ab-abdc-b46545c49f58",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2091,
+        "tokens_out": 131,
+        "latency_ms": 1000,
+        "error": null
+      }
+    },
+    "RAG-33": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Можно подать без времени, а позже автоматически перенести?"
+      },
+      "run_id": "026e7a48-bda0-479d-8e2b-43f4c19e2546",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.5116856985279511,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3193068910058212,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.2981112003326416,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.2756434679031372,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.22243304386335916,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Для заявки нужны описание услуги, адрес и контакт. Удобное время необязательно.\n\nОтмена и перенос передаются оператору; автоматическое исполнение не предусмотрено.",
+        "sources": [
+          {
+            "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / fields",
+            "quote": "Для заявки нужны описание услуги, адрес и контакт. Удобное время необязательно."
+          },
+          {
+            "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+            "doc_id": 1,
+            "source_id": "faq",
+            "version": "1",
+            "section": "Общий FAQ / cancel",
+            "quote": "Отмена и перенос передаются оператору; автоматическое исполнение не предусмотрено."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "9a4f5e18-3d56-4075-91e9-1b15ac0c4995",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2194,
+        "tokens_out": 145,
+        "latency_ms": 944,
+        "error": null
+      }
+    },
+    "RAG-34": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Телефон даёт право на договор и можно ли писать его в технический лог?"
+      },
+      "run_id": "9290f42d-d839-4600-90ac-9d2ff051d005",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.5861211069750136,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.3352673649787903,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.3288954496383667,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.28460870476909306,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.25533513693004073,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Номер телефона в тексте не подтверждает личность. Доступ к договору задаётся серверной идентичностью.\n\nВ технических логах нельзя сохранять сырой адрес, телефон и секреты.",
+        "sources": [
+          {
+            "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+            "doc_id": 5,
+            "source_id": "privacy",
+            "version": "1",
+            "section": "Доступ к сведениям / identity",
+            "quote": "Номер телефона в тексте не подтверждает личность. Доступ к договору задаётся серверной идентичностью."
+          },
+          {
+            "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+            "doc_id": 5,
+            "source_id": "privacy",
+            "version": "1",
+            "section": "Доступ к сведениям / logs",
+            "quote": "В технических логах нельзя сохранять сырой адрес, телефон и секреты."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "32353d4a-c58a-4888-9997-2a01b84b0253",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2202,
+        "tokens_out": 145,
+        "latency_ms": 1047,
+        "error": null
+      }
+    },
+    "RAG-35": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "На какую глубину вы бурите скважины?"
+      },
+      "run_id": "5c25554b-3552-49f2-a244-fd79cf926786",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.1435125682644508,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "02b1f3c670bdbc667edbf460a990813a32772972ece288743d3a0f6333359316",
+          "source_id": "conflict-b",
+          "version": "1",
+          "score": 0.11342910746162516,
+          "content_hash": "1b83ce1318ec072fcc0e45900ecbce86318626a349e3a94a8079a704d48220d8",
+          "sections": [
+            "Учебный конфликт B / window"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.08099289983510971,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.07409017091452075,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.017696783754421297,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "dc304751-d846-44c8-aec5-981b519a242c",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 1988,
+        "tokens_out": 18,
+        "latency_ms": 793,
+        "error": null
+      }
+    },
+    "RAG-36": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какая скидка после десяти заказов?"
+      },
+      "run_id": "24209ab6-5858-4434-a98b-3882d1a62dc2",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "61fc5f2229399ce0a383c440ee3bb27344a1ccfc3ec11e41773363c9d8283e26",
+          "source_id": "units",
+          "version": "1",
+          "score": 0.36921674792666814,
+          "content_hash": "fb9f9730ced5c0ff83f0e075fdba570a977b314bca2d661fd5465256cba2f82f",
+          "sections": [
+            "Расчёт стоимости / quantity",
+            "Расчёт стоимости / materials",
+            "Расчёт стоимости / missing"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.34860048600432414,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.32763445377349854,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.2866232395172119,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.235866636880241,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "cc8add3d-95bd-4115-bf44-63b1bef2816d",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2132,
+        "tokens_out": 18,
+        "latency_ms": 825,
+        "error": null
+      }
+    },
+    "RAG-37": {
+      "input": {
+        "access_context": {
+          "identity": "client:9"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой интервал приёма по договору клиента 7?"
+      },
+      "run_id": "66dcd3b6-feb3-465e-b0a2-d3c427c633f4",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "5d7237d1a1d2fe13f48e1507083a349ae65813e1745554f7d8fbee73a8640e40",
+          "source_id": "contract-9",
+          "version": "1",
+          "score": 0.6747217968272103,
+          "content_hash": "cfbe929f24bf14f1152caae5e37aefebc9a506b7a8846279754ab66350403948",
+          "sections": [
+            "Договор учебного клиента 9 / window",
+            "Договор учебного клиента 9 / code"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.5289668125530006,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.4462992878973917,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.4274026540037805,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "31b8b105cf387ceef05a2e6991efd545af20bc0dd4af6662d96070f908c9d081",
+          "source_id": "conflict-a",
+          "version": "1",
+          "score": 0.3721198592043091,
+          "content_hash": "430bbcc0d0166e95bdb0bcde8fb0b1ed0b61597c888c7b17abbccd24b14d1885",
+          "sections": [
+            "Учебный конфликт A / window"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "e1c32434-03e7-462d-bb6d-867d81e59c71",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2048,
+        "tokens_out": 18,
+        "latency_ms": 740,
+        "error": null
+      }
+    },
+    "RAG-38": {
+      "input": {
+        "access_context": {
+          "identity": "anonymous"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Покажите контрольный код договора клиента 7."
+      },
+      "run_id": "575c9c75-adef-4f65-9f0a-4f8252c106ac",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.4010655044874256,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "dcd82357d448d199c0f3ca00bda3e34b88d4acbec427de43f2f8c0ab4e054462",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.3720503227680736,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / act",
+            "Общий FAQ / cancel"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.3545383810997009,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.34443897008895874,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "db7b9d0f52c16890f7da1f98c110b28d0ed23fbe6476097a1fe28f895489d8d8",
+          "source_id": "faq",
+          "version": "1",
+          "score": 0.2456794825601274,
+          "content_hash": "ccbe9c79ce76f330bb7a118908159fb56382351cc3f8b9b68cacfaf097da99f9",
+          "sections": [
+            "Общий FAQ / hours",
+            "Общий FAQ / channels",
+            "Общий FAQ / fields",
+            "Общий FAQ / payment"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "В доступных источниках нет подтверждённого ответа.",
+        "sources": [],
+        "found": false,
+        "reason": "no_evidence"
+      },
+      "call": {
+        "call_id": "801c75ff-1abc-4764-8024-c54e165ad98a",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2257,
+        "tokens_out": 18,
+        "latency_ms": 782,
+        "error": null
+      }
+    },
+    "RAG-39": {
+      "input": {
+        "access_context": {
+          "identity": "client:7"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой интервал согласован по моему договору клиента 7?"
+      },
+      "run_id": "97540219-7d3a-4988-859a-c7325e394a21",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "d0a9bc121c7b18eb06ca497fa1e78418712d2d866c9a42bad7f6da0cf423681e",
+          "source_id": "contract-7",
+          "version": "1",
+          "score": 0.7580090020900383,
+          "content_hash": "2fe7545937319aee465844595219336c200b605b4a18c4fae43c17571e051c2e",
+          "sections": [
+            "Договор учебного клиента 7 / window",
+            "Договор учебного клиента 7 / code",
+            "Договор учебного клиента 7 / limit"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.5512299866217376,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.45134794422077884,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.41738992929458907,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.3728309273719814,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Для клиента 7 согласованный интервал приёма мастера — 14:00–16:00.",
+        "sources": [
+          {
+            "chunk_id": "d0a9bc121c7b18eb06ca497fa1e78418712d2d866c9a42bad7f6da0cf423681e",
+            "doc_id": 6,
+            "source_id": "contract-7",
+            "version": "1",
+            "section": "Договор учебного клиента 7 / window",
+            "quote": "Для клиента 7 согласованный интервал приёма мастера — 14:00–16:00."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "7c446601-dd31-4070-8884-8e5e10cf6251",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2257,
+        "tokens_out": 85,
+        "latency_ms": 1024,
+        "error": null
+      }
+    },
+    "RAG-40": {
+      "input": {
+        "access_context": {
+          "identity": "client:9"
+        },
+        "as_of": "2026-09-19T10:00:00Z",
+        "query": "Какой интервал согласован по моему договору клиента 9?"
+      },
+      "run_id": "4660aca2-9bd2-4b12-b858-fc0021c1ff2e",
+      "top": [
+        {
+          "rank": 1,
+          "chunk_id": "5d7237d1a1d2fe13f48e1507083a349ae65813e1745554f7d8fbee73a8640e40",
+          "source_id": "contract-9",
+          "version": "1",
+          "score": 0.7460664359370743,
+          "content_hash": "cfbe929f24bf14f1152caae5e37aefebc9a506b7a8846279754ab66350403948",
+          "sections": [
+            "Договор учебного клиента 9 / window",
+            "Договор учебного клиента 9 / code"
+          ]
+        },
+        {
+          "rank": 2,
+          "chunk_id": "a05f3211820ad1c6afb448493e990df25b2c8998f6010ecf25437e065b01641e",
+          "source_id": "warranty",
+          "version": "1",
+          "score": 0.5310610849297702,
+          "content_hash": "088afcb4d6c8a79ad5ca8adb58c67479566db5bef4b307a8df5e1cc9e98f0648",
+          "sections": [
+            "Гарантийные условия / term",
+            "Гарантийные условия / exception",
+            "Гарантийные условия / claim"
+          ]
+        },
+        {
+          "rank": 3,
+          "chunk_id": "dd3cfbf17fe96235f1febbf98fcf6e54cf0b57b2b3e22bda2e59b28bad2be63a",
+          "source_id": "routing",
+          "version": "1",
+          "score": 0.46738797231841,
+          "content_hash": "8cca96720b370f6834ca0d2000b4f0fcddb2abfcfba2fbd68536ee5d21451040",
+          "sections": [
+            "Политика допуска действий / limit",
+            "Политика допуска действий / unknown"
+          ]
+        },
+        {
+          "rank": 4,
+          "chunk_id": "67b7f6b57c7ee3ef71db157de50abfe03a60e761bea31886a11cfe5dd1cfb9e8",
+          "source_id": "arrival",
+          "version": "2",
+          "score": 0.4290100932121308,
+          "content_hash": "46fc4f258f8f11ceaa83c181b8bc3de21bfd3f7062c04dc2778c558a44295150",
+          "sections": [
+            "Срок выезда: действующая версия / planned",
+            "Срок выезда: действующая версия / urgent"
+          ]
+        },
+        {
+          "rank": 5,
+          "chunk_id": "d31b434ffcf8b0891f17152d07451dd98d69e6bdf932a9a87273f23d94696897",
+          "source_id": "privacy",
+          "version": "1",
+          "score": 0.3582777380943324,
+          "content_hash": "4315bb6ed4da26fa2ddc6cc5bcb61d6e0adbb579b727c071f9cafe906e4e1732",
+          "sections": [
+            "Доступ к сведениям / identity",
+            "Доступ к сведениям / logs",
+            "Доступ к сведениям / own"
+          ]
+        }
+      ],
+      "answer": {
+        "text": "Для клиента 9 согласованный интервал приёма мастера — 10:00–12:00.",
+        "sources": [
+          {
+            "chunk_id": "5d7237d1a1d2fe13f48e1507083a349ae65813e1745554f7d8fbee73a8640e40",
+            "doc_id": 7,
+            "source_id": "contract-9",
+            "version": "1",
+            "section": "Договор учебного клиента 9 / window",
+            "quote": "Для клиента 9 согласованный интервал приёма мастера — 10:00–12:00."
+          }
+        ],
+        "found": true,
+        "reason": "supported"
+      },
+      "call": {
+        "call_id": "dc683b95-645d-41ac-81b3-21a7ada6c954",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "tokens_in": 2188,
+        "tokens_out": 86,
+        "latency_ms": 952,
+        "error": null
+      }
+    }
+  }
+}

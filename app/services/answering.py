@@ -150,6 +150,7 @@ async def verify_candidates(
     *,
     access_context: AccessContext,
     lock: bool = False,
+    as_of: datetime | None = None,
 ) -> None:
     """Reauthorize exact indexed snapshots without ranking or opening a transaction.
 
@@ -158,7 +159,11 @@ async def verify_candidates(
     model or embedding calls belong in that transaction.
     """
     try:
-        await _verify_candidates(session, chunks, access_context=access_context, lock=lock)
+        if lock and as_of is not None:
+            raise ValueError("historical_effect_verification_forbidden")
+        await _verify_candidates(
+            session, chunks, access_context=access_context, lock=lock, as_of=as_of
+        )
     except SQLAlchemyError:
         # Do not expose driver diagnostics or continue in the aborted transaction.
         # The caller's session context must unwind before handling this error.
@@ -171,6 +176,7 @@ async def _verify_candidates(
     *,
     access_context: AccessContext,
     lock: bool,
+    as_of: datetime | None,
 ) -> None:
     if not isinstance(access_context, AccessContext):
         raise ValueError("trusted_access_context_required")
@@ -195,7 +201,7 @@ async def _verify_candidates(
             .with_for_update()
         )
     # Evaluate validity after acquiring locks, rather than at retrieval time.
-    as_of = datetime.now(UTC)
+    as_of = as_of or datetime.now(UTC)
     found: set[str] = set()
     fingerprints = {chunk.embedding_fingerprint for chunk in chunks}
     for fingerprint in sorted(value for value in fingerprints if value is not None):
